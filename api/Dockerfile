@@ -6,6 +6,7 @@ COPY . .
 RUN --mount=type=cache,target=/root/.cache/go-build go test ./... && CGO_ENABLED=0 go build -o /server .
 
 FROM scratch
+COPY --chmod=444 --from=office /office.tmj /office.tmj
 COPY --from=build /server /server
 USER 65532
 ENTRYPOINT ["/server"]

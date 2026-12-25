@@ -4,7 +4,7 @@
 
 ## ローカル起動
 
-Docker Compose v2、mkcert、空いている TCP 443 が必要。Linux で Firefox や Chrome を使う場合は先に NSS ツール（Debian 系では libnss3-tools）を入れる。以下はリポジトリ直下で実行する。
+Docker Compose v2.17 以上、mkcert、空いている TCP 443 が必要。Linux で Firefox や Chrome を使う場合は先に NSS ツール（Debian 系では libnss3-tools）を入れる。以下はリポジトリ直下で実行する。
 
 1. 端末の hosts（Linux・macOS は /etc/hosts、Windows は C:\Windows\System32\drivers\etc\hosts）に管理者権限で次の行を追加する。競合する定義がないことを確認する。設定中は同名の公開サイトへのアクセスも切り替わるため、検証終了後は追加行を削除する。
 
@@ -76,6 +76,6 @@ Nginx 経由の `wss://dotopia.jp/api/office` はブラウザの接続ごとに�
 
 ### 位置の同期
 
-API は起動時に Compose が読み取り専用でマウントする /office.tmj を読み込む。マップを変更したらフロントの再ビルドと API の再作成を行う。各ブラウザは方向（例 `{"direction":"ArrowUp"}`）だけを送信し、Go 側が接続元の位置、外周、家具を確認して players の各要素に id、x、y を返す。連続操作は検証用に100ミリ秒未満の間隔を無視する。
+API は起動時に Compose のビルド時に読み取り専用でコピーする /office.tmj を読み込む。マップを変更したらフロントと API の再ビルドを行う。各ブラウザは方向（例 `{"direction":"ArrowUp"}`）だけを送信し、Go 側が接続元の位置、外周、家具を確認して players の各要素に id、x、y を返す。連続操作は検証用に100ミリ秒未満の間隔を無視する。
 
 参加時は中央付近の空きマスを優先する。重なりは許容し、人数制限は設けない。位置は切断とともに破棄する。WebSocket 経由で他人の ID や任意座標を送っても反映されないこと、移動間隔、壁と家具は Go テストで確認する。

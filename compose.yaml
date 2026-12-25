@@ -1,8 +1,9 @@
 services:
   api:
-    build: ./api
-    volumes:
-      - ./web/public/office/office.tmj:/office.tmj:ro
+    build:
+      context: ./api
+      additional_contexts:
+        office: ./web/public/office
   nginx:
     build: ./web
     depends_on: [api]
