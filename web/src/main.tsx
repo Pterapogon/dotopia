@@ -48,6 +48,7 @@ function App() {
     <section>
       <div ref={room} className="office" role="img" aria-label={t('room')} />
     </section>
+    <footer><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd>{t('move')}</footer>
   </main>
 }
 
