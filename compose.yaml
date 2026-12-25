@@ -1,6 +1,8 @@
 services:
   api:
     build: ./api
+    volumes:
+      - ./web/public/office/office.tmj:/office.tmj:ro
   nginx:
     build: ./web
     depends_on: [api]
