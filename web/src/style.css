@@ -32,3 +32,4 @@ footer { display: flex; gap: 6px; align-items: center; justify-content: center;
 kbd { background: #403863; border: 1px solid #958bc6; box-shadow: 0 3px #201d37;
   border-radius: 6px; padding: 3px 8px; font-size: 18px }
 kbd:last-child { margin-right: 8px }
+.presence { font-weight: bold; color: #d6c7ff; font-size: 14px }

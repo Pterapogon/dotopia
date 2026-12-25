@@ -15,12 +15,13 @@ function App() {
   }
   useEffect(() => { void refresh() }, [])
 
+  const [count, setCount] = useState<number | null>(null)
   const room = useRef<HTMLDivElement>(null)
   useEffect(() => {
     let game: import('phaser').Game | undefined
     let active = true
     import('./office').then(({ mountOffice }) => {
-      if (active && room.current) game = mountOffice(room.current)
+      if (active && room.current) game = mountOffice(room.current, setCount)
     })
     return () => {
       active = false
@@ -38,6 +39,9 @@ function App() {
       </svg>
       <h1>dotopia</h1>
       <h2>{t('room')}</h2>
+      <span aria-live="polite" className="presence">
+        {count === null ? t('connecting') : count ? t('present', { count }) : t('reconnecting')}
+      </span>
       <button disabled={status === 'pending'} onClick={refresh} title={t('retry')}>
         <span role="status" className={status}>{t(status)}</span>
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
