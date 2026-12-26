@@ -26,6 +26,7 @@ type session struct {
 }
 
 type office struct {
+	verify  func(*http.Request) error
 	voice   issuer
 	plan    floor.Plan
 	mu      sync.Mutex
@@ -91,6 +92,10 @@ func (o *office) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid origin", http.StatusForbidden)
 		return
 	}
+	if err := o.verify(r); err != nil {
+		authFailure(w, err)
+		return
+	}
 	conn, err := websocket.Accept(w, r, nil)
 	if err != nil {
 		return
@@ -121,6 +126,8 @@ func (o *office) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}()
+	check := time.NewTicker(5 * time.Second)
+	defer check.Stop()
 	heartbeat := time.NewTicker(20 * time.Second)
 	defer heartbeat.Stop()
 	for {
@@ -131,6 +138,10 @@ func (o *office) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			write, cancel := context.WithTimeout(ctx, 5*time.Second)
 			err = wsjson.Write(write, conn, o.state(id))
 			cancel()
+		case <-check.C:
+			if o.verify(r) != nil {
+				return
+			}
 		case <-heartbeat.C:
 			ping, cancel := context.WithTimeout(ctx, 5*time.Second)
 			err = conn.Ping(ping)

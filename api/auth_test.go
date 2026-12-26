@@ -46,3 +46,14 @@ func TestSessionCookie(t *testing.T) {
 		t.Fatal("unsafe cookie scope")
 	}
 }
+
+func TestOfficeRequiresLogin(t *testing.T) {
+	handler := routes(testPlan(), func(*http.Request) error { return account.ErrDenied })
+	req := httptest.NewRequest("GET", origin+"/api/office", nil)
+	req.Header.Set("Origin", origin)
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+	if w.Code != 401 {
+		t.Fatal(w.Code)
+	}
+}
