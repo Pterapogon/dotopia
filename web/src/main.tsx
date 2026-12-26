@@ -4,6 +4,8 @@ import i18next from 'i18next'
 import translation from './ja.json'
 import { checkHealth } from './health'
 import './style.css'
+import { Voice } from './Voice'
+import type { Snapshot } from './presence'
 
 const t = await i18next.init({ lng: 'ja', resources: { ja: { translation } } })
 
@@ -16,12 +18,17 @@ function App() {
   useEffect(() => { void refresh() }, [])
 
   const [count, setCount] = useState<number | null>(null)
+  const [voice, setVoice] = useState<{ state: Snapshot, listen: (on: boolean) => void }>()
   const room = useRef<HTMLDivElement>(null)
   useEffect(() => {
     let game: import('phaser').Game | undefined
     let active = true
     import('./office').then(({ mountOffice }) => {
-      if (active && room.current) game = mountOffice(room.current, setCount)
+      if (active && room.current) game = mountOffice(room.current, (state, listen) => {
+        if (!active) return
+        setCount(state?.players.length ?? 0)
+        setVoice(state?.voiceAvailable ? { state, listen } : undefined)
+      })
     })
     return () => {
       active = false
@@ -52,7 +59,9 @@ function App() {
     <section>
       <div ref={room} className="office" role="img" aria-label={t('room')} />
     </section>
-    <footer><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd>{t('move')}</footer>
+    <footer><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd>{t('move')}
+      {voice && <Voice key={voice.state.self} grant={voice.state.grant} listen={voice.listen} />}
+    </footer>
   </main>
 }
 
