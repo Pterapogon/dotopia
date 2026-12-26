@@ -1,0 +1,78 @@
+const test = require('node:test')
+const { chromium } = require('playwright')
+
+test('2画面で入退室・距離・マイク・再参加を確認する', { timeout: 120000 }, async t => {
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH,
+    args: [
+      '--host-resolver-rules=MAP dotopia.jp 127.0.0.1',
+      '--no-proxy-server',
+      '--use-fake-device-for-media-stream',
+      '--use-fake-ui-for-media-stream',
+      '--autoplay-policy=no-user-gesture-required',
+    ],
+  })
+  t.after(() => browser.close())
+
+  const button = (page, name) => page.getByRole('button', { name, exact: true })
+  async function join() {
+    const page = await browser.newPage()
+    // Inspect only aggregate audio counters. Never record tokens or raw audio.
+    await page.addInitScript(() => {
+      const connections = new Set()
+      window.RTCPeerConnection = class extends RTCPeerConnection {
+        constructor(...args) {
+          super(...args)
+          connections.add(this)
+        }
+      }
+      window.micActive = () => [...connections].some(pc =>
+        pc.connectionState !== 'closed' && pc.getSenders().some(({ track }) =>
+          track?.kind === 'audio' && track.readyState === 'live' && track.enabled))
+      window.receivingAudio = async () => {
+        for (const connection of connections) {
+          for (const stats of (await connection.getStats()).values()) {
+            if (stats.type === 'inbound-rtp' && stats.kind === 'audio' &&
+                stats.bytesReceived > 0 && stats.totalAudioEnergy > 0) return true
+          }
+        }
+        return false
+      }
+    })
+    await page.goto('https://dotopia.jp')
+    await button(page, '近くの人と通話する').click()
+    return page
+  }
+
+  const a = await join()
+  const waiting = '近くの参加者を待っています'
+  await a.getByText(waiting).waitFor()
+  const b = await join()
+  const bothMuted = () => Promise.all([a, b].map(async p => {
+    await button(p, 'ミュート解除').waitFor()
+    await p.waitForFunction(() => !window.micActive())
+  }))
+  await a.getByText('2人が在室中').waitFor()
+  await bothMuted()
+
+  await button(a, 'ミュート解除').click()
+  await a.waitForFunction(() => window.micActive())
+  await b.waitForFunction(() => window.receivingAudio())
+  await button(a, 'ミュート').click()
+  await bothMuted()
+
+  // Only A moves. B must also leave the call and release its audio element.
+  await a.keyboard.down('ArrowDown')
+  await Promise.all([a, b].map(p => p.getByText(waiting).waitFor()))
+  await a.keyboard.up('ArrowDown')
+  await b.waitForFunction(() => !document.querySelector('audio'))
+
+  await a.keyboard.down('ArrowUp')
+  await a.getByText(waiting).waitFor({ state: 'hidden' })
+  await a.keyboard.up('ArrowUp')
+  await bothMuted()
+  await button(b, '通話を終了').click()
+  await a.getByText(waiting).waitFor()
+  await b.close()
+  await a.getByText('1人が在室中').waitFor()
+})
