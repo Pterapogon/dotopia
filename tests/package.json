@@ -1,0 +1,10 @@
+{
+  "name": "dotopia-browser-tests",
+  "private": true,
+  "scripts": {
+    "test": "node --test office.test.cjs"
+  },
+  "devDependencies": {
+    "playwright": "1.62.1"
+  }
+}
