@@ -1,3 +1,5 @@
+const assert = require('node:assert/strict')
+const { randomUUID } = require('node:crypto')
 const test = require('node:test')
 const { chromium } = require('playwright')
 
@@ -15,8 +17,9 @@ test('2画面で入退室・距離・マイク・再参加を確認する', { ti
   t.after(() => browser.close())
 
   const button = (page, name) => page.getByRole('button', { name, exact: true })
-  async function join() {
-    const page = await browser.newPage()
+  async function join(checkLogin = false) {
+    const context = await browser.newContext()
+    const page = await context.newPage()
     // Inspect only aggregate audio counters. Never record tokens or raw audio.
     await page.addInitScript(() => {
       const connections = new Set()
@@ -40,11 +43,35 @@ test('2画面で入退室・距離・マイク・再参加を確認する', { ti
       }
     })
     await page.goto('https://dotopia.jp')
+    await button(page, 'アカウントを作成').click()
+    assert.equal(await page.locator('canvas').count(), 0)
+    const email = randomUUID() + '@example.invalid'
+    const secret = randomUUID()
+    await page.getByLabel('メールアドレス').fill(email)
+    await page.getByLabel('パスワード').fill(secret)
+    await button(page, '登録して入室').click()
+    await page.locator('canvas').waitFor()
+    if (checkLogin) {
+      await page.reload()
+      await page.locator('canvas').waitFor()
+      const other = await page.context().newPage()
+      await other.goto('https://dotopia.jp')
+      await other.getByText('2人が在室中').waitFor()
+      await button(page, 'ログアウト').click()
+      await button(other, 'ログイン').waitFor()
+      await other.close()
+      await page.getByLabel('メールアドレス').fill(email)
+      await page.getByLabel('パスワード').fill(randomUUID())
+      await button(page, 'ログイン').click()
+      await page.getByRole('alert').waitFor()
+      await page.getByLabel('パスワード').fill(secret)
+      await button(page, 'ログイン').click()
+    }
     await button(page, '近くの人と通話する').click()
     return page
   }
 
-  const a = await join()
+  const a = await join(true)
   const waiting = '近くの参加者を待っています'
   await a.getByText(waiting).waitFor()
   const b = await join()

@@ -12,9 +12,10 @@ import (
 	"time"
 )
 
-func routes(plan floor.Plan) *http.ServeMux {
+func routes(plan floor.Plan, verify func(*http.Request) error) *http.ServeMux {
 	mux := http.NewServeMux()
 	room := newOffice(plan)
+	room.verify = verify
 	room.voice = issuer{key: os.Getenv("DOTOPIA_LK_KEY"), secret: os.Getenv("DOTOPIA_LK_SECRET")}
 	mux.Handle("GET /api/office", room)
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
@@ -43,7 +44,10 @@ func main() {
 	if err != nil {
 		log.Fatal("account initialization failed")
 	}
-	mux := routes(plan)
+	mux := routes(plan, func(r *http.Request) error {
+		_, err := accounts.Current(r.Context(), tokenOf(r))
+		return err
+	})
 	auth{service: accounts}.endpoints(mux)
 	server := http.Server{Addr: ":8080", Handler: mux, ReadHeaderTimeout: 5 * time.Second}
 	log.Fatal(server.ListenAndServe())
