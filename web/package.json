@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "i18next": "^25",
+    "livekit-client": "^2.26.3",
     "phaser": "^3.90.0",
     "react": "^19",
     "react-dom": "^19"
