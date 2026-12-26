@@ -1,0 +1,105 @@
+package mysqlstore
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"time"
+
+	"dotopia/api/internal/account"
+	"github.com/go-sql-driver/mysql"
+)
+
+type Store struct{ db *sql.DB }
+
+var _ account.Store = (*Store)(nil)
+
+func Open(ctx context.Context, password string) (*Store, error) {
+	if password == "" {
+		return nil, errors.New("missing database configuration")
+	}
+	cfg := mysql.NewConfig()
+	cfg.User, cfg.Passwd, cfg.DBName = "dotopia", password, "dotopia"
+	cfg.Net, cfg.Addr = "tcp", "mysql:3306"
+	cfg.Timeout, cfg.ReadTimeout, cfg.WriteTimeout = 5*time.Second, 5*time.Second, 5*time.Second
+	connector, err := mysql.NewConnector(cfg)
+	if err != nil {
+		return nil, err
+	}
+	db := sql.OpenDB(connector)
+	db.SetMaxOpenConns(10)
+	db.SetConnMaxLifetime(3 * time.Minute)
+	for _, ddl := range []string{
+		`CREATE TABLE IF NOT EXISTS users (
+   id BIGINT PRIMARY KEY AUTO_INCREMENT,
+   email VARCHAR(254) COLLATE utf8mb4_bin NOT NULL UNIQUE,
+   password_hash VARBINARY(100),
+   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  ) DEFAULT CHARSET=utf8mb4`,
+		`CREATE TABLE IF NOT EXISTS sessions (
+   digest BINARY(32) PRIMARY KEY,
+   user_id BIGINT NOT NULL,
+   expires_at DATETIME(6) NOT NULL,
+   INDEX (expires_at),
+   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  )`,
+	} {
+		if _, err := db.ExecContext(ctx, ddl); err != nil {
+			db.Close()
+			return nil, err
+		}
+	}
+	return &Store{db}, nil
+}
+
+func (s *Store) Close() error { return s.db.Close() }
+
+func conflict(err error) error {
+	var e *mysql.MySQLError
+	if errors.As(err, &e) && e.Number == 1062 {
+		return account.ErrConflict
+	}
+	return err
+}
+
+func (s *Store) Create(ctx context.Context, email string, hash []byte) (account.User, error) {
+	res, err := s.db.ExecContext(ctx, "INSERT INTO users(email,password_hash) VALUES (?,?)", email, hash)
+	if err != nil {
+		return account.User{}, conflict(err)
+	}
+	id, err := res.LastInsertId()
+	return account.User{ID: id, Email: email}, err
+}
+
+func (s *Store) Lookup(ctx context.Context, email string) (account.User, []byte, error) {
+	var u account.User
+	var hash []byte
+	err := s.db.QueryRowContext(ctx, "SELECT id,email,password_hash FROM users WHERE email=?", email).Scan(&u.ID, &u.Email, &hash)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = account.ErrDenied
+	}
+	return u, hash, err
+}
+
+func (s *Store) Start(ctx context.Context, id int64, digest [32]byte, expires time.Time) error {
+	if _, err := s.db.ExecContext(ctx, "DELETE FROM sessions WHERE expires_at<=UTC_TIMESTAMP(6) LIMIT 100"); err != nil {
+		return err
+	}
+	_, err := s.db.ExecContext(ctx, "INSERT INTO sessions(digest,user_id,expires_at) VALUES (?,?,?)", digest[:], id, expires)
+	return err
+}
+
+func (s *Store) Current(ctx context.Context, digest [32]byte, now time.Time) (account.User, error) {
+	var u account.User
+	err := s.db.QueryRowContext(ctx, `SELECT u.id,u.email FROM users u JOIN sessions s ON u.id=s.user_id
+ WHERE s.digest=? AND s.expires_at>?`, digest[:], now).Scan(&u.ID, &u.Email)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = account.ErrDenied
+	}
+	return u, err
+}
+
+func (s *Store) Revoke(ctx context.Context, digest [32]byte) error {
+	_, err := s.db.ExecContext(ctx, "DELETE FROM sessions WHERE digest=?", digest[:])
+	return err
+}
