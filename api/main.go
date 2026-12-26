@@ -10,6 +10,8 @@ import (
 	"net/http"
 	"os"
 	"time"
+
+	"golang.org/x/oauth2"
 )
 
 func routes(plan floor.Plan, verify func(*http.Request) error) *http.ServeMux {
@@ -48,7 +50,19 @@ func main() {
 		_, err := accounts.Current(r.Context(), tokenOf(r))
 		return err
 	})
-	auth{service: accounts}.endpoints(mux)
+	login := auth{service: accounts}
+	login.endpoints(mux)
+	googleLogin{
+		config: oauth2.Config{
+			ClientID:     os.Getenv("DOTOPIA_GOOGLE_CLIENT_ID"),
+			ClientSecret: os.Getenv("DOTOPIA_GOOGLE_CLIENT_SECRET"),
+			RedirectURL:  origin + "/api/auth/google/callback",
+			Scopes:       []string{"openid", "email"},
+			Endpoint:     oauth2.Endpoint{AuthURL: "https://accounts.google.com/o/oauth2/v2/auth", TokenURL: "https://oauth2.googleapis.com/token", AuthStyle: oauth2.AuthStyleInParams},
+		},
+		userInfo: "https://openidconnect.googleapis.com/v1/userinfo",
+		identify: store.Google, issue: login.issue,
+	}.routes(mux)
 	server := http.Server{Addr: ":8080", Handler: mux, ReadHeaderTimeout: 5 * time.Second}
 	log.Fatal(server.ListenAndServe())
 }

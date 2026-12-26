@@ -15,6 +15,9 @@ services:
       start_period: 30s
   api:
     env_file: [.env.mysql]
+    environment:
+      - DOTOPIA_GOOGLE_CLIENT_ID
+      - DOTOPIA_GOOGLE_CLIENT_SECRET
     depends_on:
       mysql:
         condition: service_healthy
