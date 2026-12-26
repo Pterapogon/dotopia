@@ -36,6 +36,11 @@ func Open(ctx context.Context, password string) (*Store, error) {
    password_hash VARBINARY(100),
    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
   ) DEFAULT CHARSET=utf8mb4`,
+		`CREATE TABLE IF NOT EXISTS google_identities (
+   subject VARBINARY(255) PRIMARY KEY,
+   user_id BIGINT NOT NULL UNIQUE,
+   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  )`,
 		`CREATE TABLE IF NOT EXISTS sessions (
    digest BINARY(32) PRIMARY KEY,
    user_id BIGINT NOT NULL,

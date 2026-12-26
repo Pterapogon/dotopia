@@ -148,3 +148,11 @@ Go の通常テストではメモリ上で登録・重複・ログイン・失�
 同一オリジンの POST /api/auth/register と /api/auth/login に JSON で email と password を送る。登録時もログインし、Secure・HttpOnly・SameSite=Lax の Cookie を発行する。GET /api/auth/me は本人の ID とメールアドレスを返す。POST /api/auth/logout でセッションを破棄する。
 
 Nginx で登録とログインに送信元ごとの簡易レート制限を適用する。ローカル向けの仮設定で、リバースプロキシ配下では複数人が同じ制限を共有する場合がある。メールの所有確認やパスワード再発行は未実装。検証には実在のメールアドレスを使わない。
+
+## Google ログイン（任意）
+
+メール登録には外部設定は不要。Google を使う場合だけ、Google Cloud でウェブアプリ用 OAuth クライアントを作成し、リダイレクト URI に `https://dotopia.jp/api/auth/google/callback` を完全一致で登録する。Google 側の同意画面・テストユーザー・ドメインの利用条件は導入者の設定による。hosts に追加しただけではドメインの所有権は証明できない。
+
+起動するシェルに DOTOPIA_GOOGLE_CLIENT_ID と DOTOPIA_GOOGLE_CLIENT_SECRET を安全に設定し、API を再作成する。認証情報をブラウザ向けの環境変数やコミットに含めない。片方でも未設定なら Google のログイン経路は無効になる。設定状況は GET /api/auth/providers の google で確認できる。
+
+認可コードと PKCE を使用する。Google UserInfo が確認済みと返したアドレスのみ受け付け、利用者の識別は Google の sub に固定する。メール登録と同じアドレスでも自動統合しない。連携には両方の本人確認を行う仕組みが必要で、現時点では既存の方法でログインする。
