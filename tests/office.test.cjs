@@ -103,3 +103,26 @@ test('2画面で入退室・距離・マイク・再参加を確認する', { ti
   await b.close()
   await a.getByText('1人が在室中').waitFor()
 })
+
+test('Google ログインの表示と認証失敗後の復帰', async t => {
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH,
+    args: ['--host-resolver-rules=MAP dotopia.jp 127.0.0.1', '--no-proxy-server'],
+  })
+  t.after(() => browser.close())
+  const page = await browser.newPage()
+  let enabled = true
+  await page.route('**/api/auth/providers', route =>
+    route.fulfill({ json: { google: enabled } }))
+  await page.goto('https://dotopia.jp/?login=conflict')
+  const google = page.getByRole('link', { name: 'Google でログイン' })
+  await google.waitFor()
+  assert.equal(await google.getAttribute('href'), '/api/auth/google/start')
+  await page.getByText(/登録時の方法でログイン/).waitFor()
+  assert.equal(new URL(page.url()).search, '')
+  enabled = false
+  await page.goto('https://dotopia.jp/?login=failed')
+  await page.getByText(/Google でのログインに失敗/).waitFor()
+  assert.equal(await google.count(), 0)
+  await page.getByRole('button', { name: 'ログイン', exact: true }).waitFor()
+})

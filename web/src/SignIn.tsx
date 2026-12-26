@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import i18next from 'i18next'
 
 export type User = { id: number, email: string }
@@ -8,6 +8,19 @@ export function SignIn({ login }: { login: (u: User) => void }) {
   const [register, setRegister] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [google, setGoogle] = useState(false)
+  useEffect(() => {
+    const reason = new URLSearchParams(location.search).get('login')
+    if (reason === 'conflict' || reason === 'failed') {
+      setError(reason === 'conflict' ? 'googleConflict' : 'googleFailed')
+      history.replaceState(null, '', location.pathname)
+    }
+    fetch('/api/auth/providers')
+      .then(async response => response.ok && (await response.json()).google === true)
+      .then(setGoogle)
+      .catch(() => setGoogle(false))
+  }, [])
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
@@ -46,6 +59,8 @@ export function SignIn({ login }: { login: (u: User) => void }) {
         setError('')
         setRegister(!register)
       }}>{t(register ? 'back' : 'newAccount')}</button>
+      {google && !register &&
+        <a className="google" href="/api/auth/google/start">{t('google')}</a>}
     </form>
   </section>
 }
