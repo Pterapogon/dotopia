@@ -15,9 +15,13 @@ import (
 
 func connect(t *testing.T, server *httptest.Server) *websocket.Conn {
 	t.Helper()
+	return connectPath(t, server, "/api/office")
+}
+func connectPath(t *testing.T, server *httptest.Server, path string) *websocket.Conn {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
 	defer cancel()
-	c, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(server.URL, "http")+"/api/office", &websocket.DialOptions{
+	c, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(server.URL, "http")+path, &websocket.DialOptions{
 		HTTPHeader: http.Header{"Origin": {"https://dotopia.jp"}, "Host": {"dotopia.jp"}},
 		Host:       "dotopia.jp",
 	})

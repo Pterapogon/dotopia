@@ -20,6 +20,7 @@ func routes(plan floor.Plan, verify func(*http.Request) error) *http.ServeMux {
 	room.verify = verify
 	room.voice = issuer{key: os.Getenv("DOTOPIA_LK_KEY"), secret: os.Getenv("DOTOPIA_LK_SECRET")}
 	mux.Handle("GET /api/office", room)
+	mux.HandleFunc("GET /api/rooms/{room}/socket", roomHandler(plan, verify, room.voice))
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
@@ -46,10 +47,11 @@ func main() {
 	if err != nil {
 		log.Fatal("account initialization failed")
 	}
-	mux := routes(plan, func(r *http.Request) error {
-		_, err := accounts.Current(r.Context(), tokenOf(r))
-		return err
-	})
+	directory := spaces{store: store, current: func(r *http.Request) (account.User, error) {
+		return accounts.Current(r.Context(), tokenOf(r))
+	}}
+	mux := routes(plan, directory.verify)
+	directory.endpoints(mux)
 	login := auth{service: accounts}
 	login.endpoints(mux)
 	googleLogin{

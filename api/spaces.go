@@ -1,0 +1,167 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"mime"
+	"net/http"
+	"strconv"
+	"sync"
+
+	"dotopia/api/internal/account"
+	"dotopia/api/internal/floor"
+	"dotopia/api/internal/space"
+)
+
+func pathID(r *http.Request, name string) (int64, error) {
+	id, err := strconv.ParseInt(r.PathValue(name), 10, 64)
+	if err != nil || id < 1 {
+		return 0, space.ErrDenied
+	}
+	return id, nil
+}
+
+type catalog interface {
+	Offices(context.Context, int64) ([]space.Office, error)
+	CreateSpace(context.Context, int64, int64, int64, string) (int64, error)
+	CanEnter(context.Context, int64, int64) error
+}
+
+type spaces struct {
+	current func(*http.Request) (account.User, error)
+	store   catalog
+}
+
+func (s spaces) verify(r *http.Request) error {
+	user, err := s.current(r)
+	if err != nil {
+		return err
+	}
+	if r.PathValue("room") == "" {
+		return nil
+	} // shared local lobby
+	room, err := pathID(r, "room")
+	if err != nil {
+		return err
+	}
+	return s.store.CanEnter(r.Context(), user.ID, room)
+}
+
+func spaceFailure(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, space.ErrName):
+		w.WriteHeader(400)
+	case errors.Is(err, space.ErrDenied):
+		w.WriteHeader(404)
+	case errors.Is(err, space.ErrConflict):
+		w.WriteHeader(409)
+	default:
+		authFailure(w, err)
+	}
+}
+
+func (s spaces) endpoints(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/offices", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		user, err := s.current(r)
+		if err != nil {
+			authFailure(w, err)
+			return
+		}
+		list, err := s.store.Offices(r.Context(), user.ID)
+		if err != nil {
+			spaceFailure(w, err)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(list)
+	})
+	mux.HandleFunc("POST /api/offices", s.create)
+	mux.HandleFunc("POST /api/offices/{office}/floors", s.create)
+	mux.HandleFunc("POST /api/offices/{office}/floors/{floor}/rooms", s.create)
+}
+
+func (s spaces) create(w http.ResponseWriter, r *http.Request) {
+	if r.Header.Get("Origin") != origin {
+		w.WriteHeader(403)
+		return
+	}
+	u, err := s.current(r)
+	if err != nil {
+		authFailure(w, err)
+		return
+	}
+	var officeID, floorID int64
+	if r.PathValue("office") != "" {
+		officeID, err = pathID(r, "office")
+		if err != nil {
+			spaceFailure(w, err)
+			return
+		}
+	}
+	if r.PathValue("floor") != "" {
+		floorID, err = pathID(r, "floor")
+		if err != nil {
+			spaceFailure(w, err)
+			return
+		}
+	}
+	if media, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); media != "application/json" {
+		w.WriteHeader(415)
+		return
+	}
+	var input struct{ Name string }
+	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
+	d.DisallowUnknownFields()
+	if d.Decode(&input) != nil || d.Decode(new(any)) != io.EOF {
+		w.WriteHeader(400)
+		return
+	}
+	id, err := s.store.CreateSpace(r.Context(), u.ID, officeID, floorID, input.Name)
+	if err != nil {
+		spaceFailure(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	json.NewEncoder(w).Encode(map[string]int64{"id": id})
+}
+
+type activeRoom struct {
+	*office
+	refs int
+}
+
+// A room stays alive while any request holds a reference, including upgrades.
+func roomHandler(plan floor.Plan, verify func(*http.Request) error, voice issuer) http.HandlerFunc {
+	var mu sync.Mutex
+	rooms := map[int64]*activeRoom{}
+	return func(w http.ResponseWriter, r *http.Request) {
+		id, err := pathID(r, "room")
+		if err != nil {
+			spaceFailure(w, err)
+			return
+		}
+		mu.Lock()
+		room := rooms[id]
+		if room == nil {
+			room = &activeRoom{office: newOffice(plan)}
+			room.verify = verify
+			room.voice = voice
+			rooms[id] = room
+		}
+		room.refs++
+		mu.Unlock()
+		defer func() {
+			mu.Lock()
+			defer mu.Unlock()
+			room.refs--
+			if room.refs == 0 {
+				delete(rooms, id)
+			}
+		}()
+		room.ServeHTTP(w, r)
+	}
+}
