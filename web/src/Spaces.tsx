@@ -1,3 +1,4 @@
+import { Admins } from './Admins'
 import { useRef, useState } from 'react'
 import i18next from 'i18next'
 
@@ -5,10 +6,11 @@ export type Place = { id: number, name: string }
 type Floor = Place & { rooms: Place[] }
 type Office = Place & { role: string, floors: Floor[] }
 
-export function Spaces({ current, enter }: { current: number, enter: (place: Place) => void }) {
+export function Spaces({ userId, current, enter }: { userId: number, current: number, enter: (place: Place) => void }) {
   const t = i18next.t.bind(i18next)
   const dialog = useRef<HTMLDialogElement>(null)
   const [list, setList] = useState<Office[]>([])
+  const [adminOffice, setAdminOffice] = useState<Office>()
   const [form, setForm] = useState<{ label: string, path: string }>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -48,6 +50,7 @@ export function Spaces({ current, enter }: { current: number, enter: (place: Pla
   return <>
     <button className="picker" onClick={() => {
       setForm(undefined)
+      setAdminOffice(undefined)
       dialog.current?.showModal()
       void refresh()
     }}>{t('spaces')}</button>
@@ -56,7 +59,8 @@ export function Spaces({ current, enter }: { current: number, enter: (place: Pla
         <button onClick={() => dialog.current?.close()}>{t('close')}</button>
       </div>
       {error && <p role="alert">{t(error)}</p>}
-      {form ? <form onSubmit={event => {
+      <p>{t('yourId', { id: userId })}</p>
+      {adminOffice ? <Admins office={adminOffice} back={() => setAdminOffice(undefined)} /> : form ? <form onSubmit={event => {
         event.preventDefault()
         const name = String(new FormData(event.currentTarget).get('name')).trim()
         if (name && !busy) void refresh(name)
@@ -72,7 +76,9 @@ export function Spaces({ current, enter }: { current: number, enter: (place: Pla
           const floors = '/api/offices/' + o.id + '/floors'
           const edit = o.role === 'owner' || o.role === 'admin'
           return <article key={o.id}>
-            <div className="row"><strong>{o.name}</strong>{edit && add('addFloor', floors)}</div>
+            <div className="row"><strong>{o.name}</strong>
+              {o.role === 'owner' && <button onClick={() => setAdminOffice(o)}>{t('manageAdmins')}</button>}
+              {edit && add('addFloor', floors)}</div>
             {o.floors.map(f => <div className="floor" key={f.id}>
               <div className="row"><b>{f.name}</b>{edit && add('addRoom', floors + '/' + f.id + '/rooms')}</div>
               <div className="rooms">{f.rooms.map(r => room(r, o.name + ' / ' + f.name + ' / '))}</div>

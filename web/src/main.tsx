@@ -11,6 +11,17 @@ import type { Snapshot } from './presence'
 
 const t = await i18next.init({ lng: 'ja', resources: { ja: { translation } } })
 
+async function hasRoom(id: number) {
+  try {
+    const response = await fetch('/api/offices')
+    if (response.ok) {
+      const offices: { floors: { rooms: Place[] }[] }[] = await response.json()
+      return offices.some(o => o.floors.some(f => f.rooms.some(r => r.id === id)))
+    }
+  } catch { /* Network interruptions use the normal reconnect path. */ }
+  return true
+}
+
 function App() {
   const [status, setStatus] = useState<'pending' | 'online' | 'offline'>('pending')
   async function refresh() {
@@ -46,18 +57,25 @@ function App() {
     }
   }
 
+  const [revoked, setRevoked] = useState(false)
   const [place, setPlace] = useState<Place>()
   const [count, setCount] = useState<number | null>(null)
   const [voice, setVoice] = useState<{ state: Snapshot, listen: (on: boolean) => void }>()
   const room = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (!user) { setPlace(undefined); return }
+    if (!user) { setPlace(undefined); setRevoked(false); return }
+    if (revoked) return
     let game: import('phaser').Game | undefined
     let active = true
     import('./office').then(({ mountOffice }) => {
       if (active && room.current) game = mountOffice(room.current, (state, listen) => {
         if (!active) return
-        if (!state) void identify()
+        if (!state) {
+          void identify()
+          if (place?.id) void hasRoom(place.id).then(allowed => {
+            if (active && !allowed) setRevoked(true)
+          })
+        }
         setCount(state?.players.length ?? 0)
         setVoice(state?.voiceAvailable ? { state, listen } : undefined)
       }, place?.id)
@@ -66,7 +84,7 @@ function App() {
       active = false
       game?.destroy(true)
     }
-  }, [user?.id, place?.id])
+  }, [user?.id, place?.id, revoked])
 
   return <main>
     <header>
@@ -78,14 +96,15 @@ function App() {
       </svg>
       <h1>dotopia</h1>
       {user && <>
-      <Spaces key={user.id} current={place?.id ?? 0} enter={next => {
+      <Spaces userId={user.id} key={user.id} current={revoked ? -1 : place?.id ?? 0} enter={next => {
         setVoice(undefined)
         setCount(null)
+        setRevoked(false)
         setPlace(next)
       }} />
       <h2 title={place?.name}>{place?.name ?? t('room')}</h2>
       <span aria-live="polite" className="presence">
-        {count === null ? t('connecting') : count ? t('present', { count }) : t('reconnecting')}
+        {revoked ? t('accessLost') : count === null ? t('connecting') : count ? t('present', { count }) : t('reconnecting')}
       </span>
       </>}
       <button disabled={status === 'pending'} onClick={() => { void refresh(); void identify() }} title={t('retry')}>
