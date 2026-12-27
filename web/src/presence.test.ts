@@ -16,3 +16,8 @@ test('本人不在、重複、マップ外、壊れたデータを拒否する',
   }
   assert.equal(parseSnapshot('{'), null)
 })
+
+test('音声の利用可否と矛盾した接続情報は受け取らない', () => {
+  const state = { self: 1, players: [me], voiceAvailable: false, grant: {} }
+  assert.equal(parseSnapshot(JSON.stringify(state)), null)
+})

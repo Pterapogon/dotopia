@@ -1,12 +1,17 @@
 import type { Cell, directions } from './movement'
 
 export type Player = Cell & { id: number }
-export type Snapshot = { self: number, players: Player[] }
+export type Grant = { room: string, token: string }
+export type Snapshot = {
+  self: number, players: Player[], voiceAvailable?: boolean, grant?: Grant
+}
 
 export function parseSnapshot(raw: string): Snapshot | null {
   try {
     const state = JSON.parse(raw)
     if (!Array.isArray(state?.players)) return null
+    if (state.grant && (typeof state.grant.room !== 'string' ||
+        typeof state.grant.token !== 'string' || state.voiceAvailable !== true)) return null
     const ids = new Set<number>()
     for (const p of state.players) {
       if (!Number.isSafeInteger(p.id) || p.id < 1 || ids.has(p.id) ||
@@ -43,6 +48,9 @@ export function connectOffice(update: (state: Snapshot | null) => void) {
   }
   open()
   return {
+    listen(listening: boolean) {
+      if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ listening }))
+    },
     move(direction: keyof typeof directions) {
       if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ direction }))
     },

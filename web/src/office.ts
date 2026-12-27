@@ -1,9 +1,11 @@
 import Phaser from 'phaser'
-import { connectOffice, type Player } from './presence'
+import { connectOffice, type Player, type Snapshot } from './presence'
 import { step } from './movement'
 
+type Report = (state: Snapshot | null, listen: (enabled: boolean) => void) => void
+
 class Office extends Phaser.Scene {
-  constructor(private report: (count: number) => void) {
+  constructor(private report: Report) {
     super('office')
   }
 
@@ -44,7 +46,7 @@ class Office extends Phaser.Scene {
     const connection = connectOffice(state => {
       const players = state?.players ?? []
       self = players.find(player => player.id === state?.self)
-      this.report(players.length)
+      this.report(state, connection.listen)
       const active = new Set(players.map(p => p.id))
       for (const [id, avatar] of avatars) {
         if (!active.has(id)) {
@@ -105,7 +107,7 @@ class Office extends Phaser.Scene {
   }
 }
 
-export function mountOffice(parent: HTMLElement, report: (count: number) => void) {
+export function mountOffice(parent: HTMLElement, report: Report) {
   return new Phaser.Game({
     type: Phaser.CANVAS, parent, width: 352, height: 192,
     pixelArt: true, audio: { noAudio: true }, banner: false,
