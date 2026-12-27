@@ -47,3 +47,43 @@ func TestStorage(t *testing.T) {
 		t.Fatal("revoked")
 	}
 }
+
+func TestGoogleIsolation(t *testing.T) {
+	if os.Getenv("DOTOPIA_TEST_MYSQL") != "1" {
+		t.Skip("requires MySQL")
+	}
+	ctx := t.Context()
+	s, err := Open(ctx, os.Getenv("MYSQL_PASSWORD"))
+	if err != nil {
+		t.Fatal("database unavailable")
+	}
+	defer s.Close()
+	svc, err := account.New(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	local, err := svc.Register(ctx, rand.Text()+"@example.invalid", rand.Text())
+	if err != nil {
+		t.Fatal("setup")
+	}
+	defer s.db.ExecContext(ctx, "DELETE FROM users WHERE id=?", local.ID)
+	sub := rand.Text()
+	if _, err := s.Google(ctx, sub, local.Email); err != account.ErrConflict {
+		t.Fatal("unverified link")
+	}
+	addr, err := account.Address(rand.Text() + "@example.invalid")
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, err := s.Google(ctx, sub, addr)
+	if err != nil {
+		t.Fatal("google registration")
+	}
+	defer s.db.ExecContext(ctx, "DELETE FROM users WHERE id=?", u.ID)
+	if again, err := s.Google(ctx, sub, local.Email); err != nil || again != u {
+		t.Fatal("unstable subject")
+	}
+	if _, err := svc.Login(ctx, addr, rand.Text()); err != account.ErrDenied {
+		t.Fatal("password accepted")
+	}
+}
