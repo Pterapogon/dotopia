@@ -1,7 +1,10 @@
 package main
 
 import (
+	"context"
+	"dotopia/api/internal/account"
 	"dotopia/api/internal/floor"
+	"dotopia/api/internal/mysqlstore"
 	"io"
 	"log"
 	"net/http"
@@ -9,7 +12,7 @@ import (
 	"time"
 )
 
-func routes(plan floor.Plan) http.Handler {
+func routes(plan floor.Plan) *http.ServeMux {
 	mux := http.NewServeMux()
 	room := newOffice(plan)
 	room.voice = issuer{key: os.Getenv("DOTOPIA_LK_KEY"), secret: os.Getenv("DOTOPIA_LK_SECRET")}
@@ -31,6 +34,17 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	server := http.Server{Addr: ":8080", Handler: routes(plan), ReadHeaderTimeout: 5 * time.Second}
+	store, err := mysqlstore.Open(context.Background(), os.Getenv("MYSQL_PASSWORD"))
+	if err != nil {
+		log.Fatal("database initialization failed")
+	}
+	defer store.Close()
+	accounts, err := account.New(store)
+	if err != nil {
+		log.Fatal("account initialization failed")
+	}
+	mux := routes(plan)
+	auth{service: accounts}.endpoints(mux)
+	server := http.Server{Addr: ":8080", Handler: mux, ReadHeaderTimeout: 5 * time.Second}
 	log.Fatal(server.ListenAndServe())
 }
