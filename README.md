@@ -88,3 +88,9 @@ API は起動時に Compose のビルド時に読み取り専用でコピーす�
 4. `docker compose stop api` で「再接続中…」に変わり、`docker compose start api` で自動的に再入室することを確認する。右上の Go API 表示は手動で再確認した時点の状態を示す。
 
 同じマスに複数人がいる場合は重なって描画される。在室人数には全員が含まれる。接続時の一時 ID はアカウント ID ではない。
+
+## 音声検証用のオプション
+
+通常の Compose に LiveKit を加える場合、OpenSSL がある端末で `sh infra/voice.sh up -d --build`、終了は `sh infra/voice.sh down`。LiveKit 1.9.9 のシグナリングは Nginx の /rtc 経由。メディア用にループバックの TCP 7881 と UDP 7882 を使用する。別端末や公開運用には対応しない。
+
+起動ごとにランダムな鍵を作り、API と LiveKit の両方に環境変数で渡す。再起動時は必ず両方を一緒に起動する。Docker の管理権限で環境変数を参照できるため、inspect の出力や接続 URL を共有しない。認証情報をファイルに保存したり Git に追加したりする必要はない。
