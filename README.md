@@ -4,7 +4,7 @@
 
 ## ローカル起動
 
-Docker Compose v2.17 以上、mkcert、空いている TCP 443 が必要。Linux で Firefox や Chrome を使う場合は先に NSS ツール（Debian 系では libnss3-tools）を入れる。以下はリポジトリ直下で実行する。
+Docker Compose v2.17 以上、OpenSSL、mkcert、空いている TCP 443 が必要。Linux で Firefox や Chrome を使う場合は先に NSS ツール（Debian 系では libnss3-tools）を入れる。以下はリポジトリ直下で実行する。
 
 1. 端末の hosts（Linux・macOS は /etc/hosts、Windows は C:\Windows\System32\drivers\etc\hosts）に管理者権限で次の行を追加する。競合する定義がないことを確認する。設定中は同名の公開サイトへのアクセスも切り替わるため、検証終了後は追加行を削除する。
 
@@ -18,6 +18,7 @@ Docker Compose v2.17 以上、mkcert、空いている TCP 443 が必要。Linux
    mkcert -install
    mkdir -p infra/certs
    mkcert -cert-file infra/certs/local.pem -key-file infra/certs/local-key.pem dotopia.jp
+   sh infra/init-db.sh
    docker compose up --build -d
    docker compose ps
    sh infra/smoke.sh
@@ -129,3 +130,9 @@ npm test
 ```
 
 インストール済み Chromium を使う場合は `CHROMIUM_PATH` に実行ファイルのパスを指定できる。自動テストは独立した2つのブラウザコンテキストで dotopia.jp をループバックに固定し、仮想マイクを使う。受信側で音声データ量と音声エネルギーを確認し、ミュート操作、移動による双方の退出、ミュート状態での再参加、手動終了、在室人数を検証する。実際の音声や接続情報は記録しない。
+
+## MySQL
+
+MySQL 8.4 LTS をローカル検証に採用。外部ポートは公開しない。`sh infra/init-db.sh` が初回だけ .env.mysql と .env.root を生成する。API にはアプリ用の値だけを渡す。これらは Git 管理外であり、Compose の展開結果やコンテナの環境変数も共有しない。起動後の検証は `sh infra/db-smoke.sh`。一時テーブルで日本語の読み書きを確認する。
+
+通常の `docker compose down` では名前付きボリュームにデータが残る。初期化後に環境ファイルだけを再生成しても DB 側の値は更新されないため、データとともに鍵を安全に保管する。
