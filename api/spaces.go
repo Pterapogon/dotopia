@@ -24,6 +24,7 @@ func pathID(r *http.Request, name string) (int64, error) {
 }
 
 type catalog interface {
+	Invite(context.Context, int64, space.Scope, string) error
 	Admins(context.Context, int64, int64) ([]int64, error)
 	SetAdmin(context.Context, int64, int64, int64, bool) error
 	Offices(context.Context, int64) ([]space.Office, error)
@@ -65,6 +66,7 @@ func spaceFailure(w http.ResponseWriter, err error) {
 }
 
 func (s spaces) endpoints(mux *http.ServeMux) {
+	mux.HandleFunc("POST /api/invitations", s.invite)
 	mux.HandleFunc("GET /api/offices/{office}/admins", s.admins)
 	mux.HandleFunc("PUT /api/offices/{office}/admins/{target}", s.admins)
 	mux.HandleFunc("DELETE /api/offices/{office}/admins/{target}", s.admins)
