@@ -1,7 +1,12 @@
 import Phaser from 'phaser'
-import { spawn, step } from './movement'
+import { connectOffice, type Player } from './presence'
+import { step } from './movement'
 
 class Office extends Phaser.Scene {
+  constructor(private report: (count: number) => void) {
+    super('office')
+  }
+
   preload() {
     this.load.image('tiles', '/office/office.png')
     this.load.tilemapTiledJSON('room', '/office/office.tmj')
@@ -34,39 +39,76 @@ class Office extends Phaser.Scene {
         '..AAAAAAAAAAAA..',
       ],
     })
-    let cell = spawn
-    const avatar = this.add.container(cell.x * 16 + 8, cell.y * 16 + 8, [
-      this.add.ellipse(0, 5, 16, 5, 0x261737, 0.45),
-      this.add.image(0, 0, 'slime'),
-      this.add.triangle(0, -11, 0, 0, 8, 0, 4, 4, 0xfff7ae).setStrokeStyle(1, 0x39244a),
-    ])
+    const avatars = new Map<number, Phaser.GameObjects.Container>()
+    let self: Player | undefined
+    const connection = connectOffice(state => {
+      const players = state?.players ?? []
+      self = players.find(player => player.id === state?.self)
+      this.report(players.length)
+      const active = new Set(players.map(p => p.id))
+      for (const [id, avatar] of avatars) {
+        if (!active.has(id)) {
+          this.tweens.killTweensOf(avatar)
+          avatar.destroy()
+          avatars.delete(id)
+        }
+      }
+      for (const player of players) {
+        const { id } = player
+        const x = player.x * 16 + 8
+        const y = player.y * 16 + 8
+        let avatar = avatars.get(id)
+        if (!avatar) {
+          const mine = id === state?.self
+          const slime = this.add.image(0, 0, 'slime')
+          avatar = this.add.container(x, y, [
+            this.add.ellipse(0, 5, 16, 5, 0x261737, 0.45), slime,
+          ])
+          if (mine) {
+            avatar.setDepth(1)
+            avatar.add(this.add.triangle(0, -11, 0, 0, 8, 0, 4, 4, 0xfff7ae).setStrokeStyle(1, 0x39244a))
+          } else {
+            avatar.add(this.add.text(0, -14, '#' + id, {
+              fontFamily: 'monospace', fontSize: '8px', backgroundColor: '#30254b',
+            }).setOrigin(0.5))
+          }
+          avatars.set(id, avatar)
+        } else if (avatar.getData('x') !== x || avatar.getData('y') !== y) {
+          this.tweens.killTweensOf(avatar)
+          this.tweens.add({ targets: avatar, x, y, duration: 120 })
+        }
+        avatar.setData({ x, y })
+      }
+    })
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, connection.stop)
+    this.events.once(Phaser.Scenes.Events.DESTROY, connection.stop)
     const keys = this.input.keyboard!.createCursorKeys()
     const controls = [
       [keys.left, 'ArrowLeft'], [keys.right, 'ArrowRight'],
       [keys.up, 'ArrowUp'], [keys.down, 'ArrowDown'],
     ] as const
-    let moving = false
-    this.events.on(Phaser.Scenes.Events.UPDATE, () => {
-      if (moving) return
-      const pressed = controls.filter(([key]) => Phaser.Input.Keyboard.JustDown(key))
-      const input = pressed[0] ?? controls.find(([key]) => key.isDown)
+    // Preserve taps that start and end between animation frames.
+    let pending: typeof controls[number] | undefined
+    for (const control of controls) {
+      control[0].on('down', () => { if (self) pending = control })
+    }
+    let nextMove = 0
+    this.events.on(Phaser.Scenes.Events.UPDATE, (time: number) => {
+      if (!self || time < nextMove) return
+      const input = pending ?? controls.find(([key]) => key.isDown)
+      pending = undefined
       if (!input) return
-      const next = step(cell, input[1], room)
-      if (cell === next) return
-      moving = true
-      cell = next
-      this.tweens.add({
-        targets: avatar, x: cell.x * 16 + 8, y: cell.y * 16 + 8, duration: 140,
-        onComplete: () => { moving = false },
-      })
+      if (step(self, input[1], room) === self) return
+      nextMove = time + 140
+      connection.move(input[1])
     })
   }
 }
 
-export function mountOffice(parent: HTMLElement) {
+export function mountOffice(parent: HTMLElement, report: (count: number) => void) {
   return new Phaser.Game({
     type: Phaser.CANVAS, parent, width: 352, height: 192,
     pixelArt: true, audio: { noAudio: true }, banner: false,
-    scene: Office,
+    scene: new Office(report),
   })
 }
