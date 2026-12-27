@@ -40,7 +40,7 @@ func receive(t *testing.T, c *websocket.Conn) snapshot {
 }
 
 func TestPresence(t *testing.T) {
-	server := httptest.NewServer(routes(testPlan()))
+	server := httptest.NewServer(testRoutes())
 	defer server.Close()
 	a := connect(t, server)
 	initial := receive(t, a)
@@ -62,7 +62,7 @@ func TestOrigin(t *testing.T) {
 		r := httptest.NewRequest("GET", "https://dotopia.jp/api/office", nil)
 		r.Header.Set("Origin", origin)
 		w := httptest.NewRecorder()
-		routes(testPlan()).ServeHTTP(w, r)
+		testRoutes().ServeHTTP(w, r)
 		if w.Code != 403 {
 			t.Fatal(w.Code)
 		}
@@ -74,7 +74,7 @@ func testPlan() floor.Plan {
 }
 
 func TestPositionBroadcast(t *testing.T) {
-	server := httptest.NewServer(routes(testPlan()))
+	server := httptest.NewServer(testRoutes())
 	defer server.Close()
 	a := connect(t, server)
 	first := receive(t, a)
@@ -119,4 +119,8 @@ func TestBlockedAndRepeatedMove(t *testing.T) {
 	if s.player.X != 9 {
 		t.Fatal(s.player)
 	}
+}
+
+func testRoutes() http.Handler {
+	return routes(testPlan(), func(*http.Request) error { return nil })
 }

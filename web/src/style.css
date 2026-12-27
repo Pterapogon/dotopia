@@ -36,3 +36,26 @@ kbd:last-child { margin-right: 8px }
 .voice { display: flex; align-items: center; gap: 12px; margin-left: 20px }
 .voice button { margin: 0; background: #4a3678; border-color: #ad99e6 }
 .voice button:hover { background: #594688 }
+.logout { margin-left: 0 }
+.entry form {
+  width: min(370px, 80vw); padding: 32px 40px 24px; background: #241f42;
+  border: 2px solid #8173bd; border-radius: 18px; box-shadow: 0 8px #17132d;
+}
+.entry h2 { border: 0; padding: 0; margin: 16px 0 24px; text-align: center; font-size: 22px }
+.entry label { display: block; font-size: 14px; font-weight: bold; margin-top: 16px }
+.entry input {
+  background: #17132e; border: 1px solid #786998; border-radius: 8px;
+  box-sizing: border-box; margin-top: 6px; width: 100%; padding: 12px;
+  color: white; font: inherit;
+}
+.entry small { display: block; margin-top: 8px; color: #d8d2f0 }
+.entry button { width: 100%; justify-content: center; padding: 13px; font-size: 15px }
+.entry .primary { margin-top: 24px; background: #81f2cc; color: #18152e }
+.entry .primary:hover { background: #adffdd }
+.entry .switch { margin-top: 8px; border: none; color: #d1c2ff; background: transparent }
+.switch:hover { text-decoration: underline }
+.notice, .entry p { color: #ffbdbd; text-align: center; font-size: 14px }
+.window { margin: auto; width: 96px; height: 50px; background: url(/stars.svg) -10px -73px; display: grid; place-items: center }
+.moon { width: 8px; height: 8px; background: #ffe89d; box-shadow:
+  0 -8px #ffe89d, 8px -16px #ffe89d, 0 8px #ffe89d, 8px 16px #ffe89d,
+  16px 16px #ffe89d, 24px 16px #ffe89d, 32px 8px #ffe89d, 8px 8px #ffe89d, 8px 0 #ffe89d }

@@ -4,6 +4,7 @@ import i18next from 'i18next'
 import translation from './ja.json'
 import { checkHealth } from './health'
 import './style.css'
+import { SignIn, type User } from './SignIn'
 import { Voice } from './Voice'
 import type { Snapshot } from './presence'
 
@@ -17,15 +18,44 @@ function App() {
   }
   useEffect(() => { void refresh() }, [])
 
+  const [user, setUser] = useState<User | null>()
+  const [error, setError] = useState('')
+  async function identify() {
+    try {
+      const response = await fetch('/api/auth/me')
+      if (response.status === 401) setUser(null)
+      else if (response.ok) setUser(await response.json())
+      else throw new Error()
+      setError('')
+    } catch {
+      setError('unavailable')
+    }
+  }
+  useEffect(() => { void identify() }, [])
+  async function logout() {
+    try {
+      const response = await fetch('/api/auth/logout', { method: 'POST' })
+      if (!response.ok) throw new Error()
+      setUser(null)
+      setVoice(undefined)
+      setCount(null)
+      setError('')
+    } catch {
+      setError('logoutFailed')
+    }
+  }
+
   const [count, setCount] = useState<number | null>(null)
   const [voice, setVoice] = useState<{ state: Snapshot, listen: (on: boolean) => void }>()
   const room = useRef<HTMLDivElement>(null)
   useEffect(() => {
+    if (!user) return
     let game: import('phaser').Game | undefined
     let active = true
     import('./office').then(({ mountOffice }) => {
       if (active && room.current) game = mountOffice(room.current, (state, listen) => {
         if (!active) return
+        if (!state) void identify()
         setCount(state?.players.length ?? 0)
         setVoice(state?.voiceAvailable ? { state, listen } : undefined)
       })
@@ -34,7 +64,7 @@ function App() {
       active = false
       game?.destroy(true)
     }
-  }, [])
+  }, [user?.id])
 
   return <main>
     <header>
@@ -45,23 +75,30 @@ function App() {
         <path fill="white" d="M5 2h3v1H5z"/>
       </svg>
       <h1>dotopia</h1>
+      {user && <>
       <h2>{t('room')}</h2>
       <span aria-live="polite" className="presence">
         {count === null ? t('connecting') : count ? t('present', { count }) : t('reconnecting')}
       </span>
-      <button disabled={status === 'pending'} onClick={refresh} title={t('retry')}>
+      </>}
+      <button disabled={status === 'pending'} onClick={() => { void refresh(); void identify() }} title={t('retry')}>
         <span role="status" className={status}>{t(status)}</span>
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
           <path d="M14 2v5H9M14 7a6 6 0 1 0-1 5"/>
         </svg>
       </button>
+      {user && <button className="logout" onClick={logout}>{t('logout')}</button>}
     </header>
+    {error && <p className="notice" role="alert">{t(error)}</p>}
+    {user === undefined ? <section>{!error && t('checking')}</section> :
+      !user ? <SignIn login={setUser} /> : <>
     <section>
       <div ref={room} className="office" role="img" aria-label={t('room')} />
     </section>
     <footer><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd>{t('move')}
       {voice && <Voice key={voice.state.self} grant={voice.state.grant} listen={voice.listen} />}
     </footer>
+    </>}
   </main>
 }
 
