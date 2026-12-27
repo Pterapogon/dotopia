@@ -6,7 +6,7 @@ import (
 )
 
 func TestHealth(t *testing.T) {
-	handler := routes()
+	handler := routes(testPlan())
 	for method, want := range map[string]int{"GET": 200, "POST": 405} {
 		w := httptest.NewRecorder()
 		handler.ServeHTTP(w, httptest.NewRequest(method, "/api/health", nil))

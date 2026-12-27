@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"dotopia/api/internal/floor"
 	"net/http"
 	"sync"
 	"time"
@@ -11,22 +12,25 @@ import (
 )
 
 type participant struct {
+	floor.Cell
 	ID int `json:"id"`
 }
 
 type session struct {
-	player  participant
-	changed chan struct{}
+	player   participant
+	lastStep time.Time
+	changed  chan struct{}
 }
 
 type office struct {
+	plan    floor.Plan
 	mu      sync.Mutex
 	nextID  int
 	members map[int]*session
 }
 
-func newOffice() *office {
-	return &office{members: make(map[int]*session)}
+func newOffice(plan floor.Plan) *office {
+	return &office{plan: plan, members: make(map[int]*session)}
 }
 
 // Call under mu. A slow client needs only the latest snapshot.
@@ -43,7 +47,11 @@ func (o *office) join() *session {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.nextID++
-	s := &session{player: participant{ID: o.nextID}, changed: make(chan struct{}, 1)}
+	occupied := make(map[floor.Cell]bool)
+	for _, member := range o.members {
+		occupied[member.player.Cell] = true
+	}
+	s := &session{player: participant{ID: o.nextID, Cell: o.plan.Spawn(occupied)}, changed: make(chan struct{}, 1)}
 	o.members[o.nextID] = s
 	o.notify()
 	return s
@@ -85,7 +93,22 @@ func (o *office) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s := o.join()
 	id := s.player.ID
 	defer o.leave(id)
-	ctx := conn.CloseRead(r.Context())
+	ctx, cancelRead := context.WithCancel(r.Context())
+	defer cancelRead()
+	go func() {
+		defer cancelRead()
+		for {
+			var input struct {
+				Direction string `json:"direction"`
+			}
+			if wsjson.Read(ctx, conn, &input) != nil {
+				return
+			}
+			if !o.move(id, input.Direction, time.Now()) {
+				return
+			}
+		}
+	}()
 	heartbeat := time.NewTicker(20 * time.Second)
 	defer heartbeat.Stop()
 	for {
@@ -105,4 +128,30 @@ func (o *office) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+}
+
+// The connection owns its ID. The client can request only a single step.
+func (o *office) move(id int, key string, now time.Time) bool {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	s := o.members[id]
+	if s == nil {
+		return false
+	}
+	// Allow for jitter around the 140 ms client animation.
+	if now.Sub(s.lastStep) < 100*time.Millisecond {
+		return true
+	}
+	switch key {
+	case "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight":
+	default:
+		return false
+	}
+	s.lastStep = now
+	next := o.plan.Step(s.player.Cell, key)
+	if next != s.player.Cell {
+		s.player.Cell = next
+		o.notify()
+	}
+	return true
 }

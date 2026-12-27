@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"dotopia/api/internal/floor"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -39,7 +40,7 @@ func receive(t *testing.T, c *websocket.Conn) snapshot {
 }
 
 func TestPresence(t *testing.T) {
-	server := httptest.NewServer(routes())
+	server := httptest.NewServer(routes(testPlan()))
 	defer server.Close()
 	a := connect(t, server)
 	initial := receive(t, a)
@@ -61,9 +62,61 @@ func TestOrigin(t *testing.T) {
 		r := httptest.NewRequest("GET", "https://dotopia.jp/api/office", nil)
 		r.Header.Set("Origin", origin)
 		w := httptest.NewRecorder()
-		routes().ServeHTTP(w, r)
+		routes(testPlan()).ServeHTTP(w, r)
 		if w.Code != 403 {
 			t.Fatal(w.Code)
 		}
+	}
+}
+
+func testPlan() floor.Plan {
+	return floor.Plan{Width: 22, Height: 12, Furniture: make([]int, 22*12)}
+}
+
+func TestPositionBroadcast(t *testing.T) {
+	server := httptest.NewServer(routes(testPlan()))
+	defer server.Close()
+	a := connect(t, server)
+	first := receive(t, a)
+	b := connect(t, server)
+	second := receive(t, b)
+	receive(t, a)
+	if second.Players[0].Cell == second.Players[1].Cell {
+		t.Fatal("overlapping spawn")
+	}
+	err := wsjson.Write(t.Context(), a, map[string]any{"direction": "ArrowRight", "id": second.Self, "x": 99, "y": 99})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, conn := range []*websocket.Conn{a, b} {
+		state := receive(t, conn)
+		for _, p := range state.Players {
+			if p.ID == first.Self && (p.X != 11 || p.Y != 7) {
+				t.Fatal(p)
+			}
+			if p.ID == second.Self && (p.X != 10 || p.Y != 6) {
+				t.Fatal(p)
+			}
+		}
+	}
+}
+
+func TestBlockedAndRepeatedMove(t *testing.T) {
+	plan := testPlan()
+	plan.Furniture[7*22+11] = 1
+	o := newOffice(plan)
+	s := o.join()
+	now := time.Now()
+	o.move(s.player.ID, "ArrowRight", now)
+	o.move(s.player.ID, "ArrowLeft", now.Add(time.Millisecond))
+	if s.player.X != 10 {
+		t.Fatal(s.player)
+	}
+	if o.move(s.player.ID, "teleport", now.Add(time.Second)) {
+		t.Fatal("invalid input")
+	}
+	o.move(s.player.ID, "ArrowLeft", now.Add(2*time.Second))
+	if s.player.X != 9 {
+		t.Fatal(s.player)
 	}
 }
