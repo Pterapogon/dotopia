@@ -192,3 +192,5 @@ tests で npm test を実行すると、2つのブラウザ環境を使って作
 URLのフラグメントに含まれる招待情報は機密です。ログやPRに貼らず、招待相手だけに共有してください。DBにはハッシュだけを保存します。
 
 ゲストは表示名で POST /api/guest/apply に申請します。リンクは最初の申請で消費され、同じブラウザでは最後に受け付けたゲスト申請のCookieだけが有効です。発行者本人だけが GET /api/invitations/pending で申請を確認し、POST /api/invitations/{id}/decision で一度だけ承認または拒否できます。
+
+GET /api/guest/visit は承認後に限って移動可能なルームを返します。ゲスト専用の /api/guest/rooms/{room}/socket は接続時と5秒ごとに承認・期限・対象範囲を照合します。共有ロビーと通常の会員APIはゲストCookieを受け付けません。ルームの近接通話は通常の参加者と共有します。限定会話は未実装です。
