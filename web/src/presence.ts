@@ -25,13 +25,13 @@ export function parseSnapshot(raw: string): Snapshot | null {
   }
 }
 
-export function connectOffice(update: (state: Snapshot | null) => void, roomId = 0) {
+export function connectOffice(update: (state: Snapshot | null) => void, roomId = 0, guest = false) {
   let socket: WebSocket
   let stopped = false
   let retry: number | undefined
   let delay = 500
   function open() {
-    const path = roomId ? `/api/rooms/${roomId}/socket` : "/api/office"
+    const path = roomId ? `/api/${guest ? "guest/" : ""}rooms/${roomId}/socket` : "/api/office"
     socket = new WebSocket(`wss://${location.host}${path}`)
     socket.onmessage = ({ data }) => {
       if (stopped) return

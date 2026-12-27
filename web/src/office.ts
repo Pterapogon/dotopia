@@ -5,7 +5,7 @@ import { step } from './movement'
 type Report = (state: Snapshot | null, listen: (enabled: boolean) => void) => void
 
 class Office extends Phaser.Scene {
-  constructor(private report: Report, private roomId: number) {
+  constructor(private report: Report, private roomId: number, private guest: boolean) {
     super('office')
   }
 
@@ -81,7 +81,7 @@ class Office extends Phaser.Scene {
         }
         avatar.setData({ x, y })
       }
-    }, this.roomId)
+    }, this.roomId, this.guest)
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, connection.stop)
     this.events.once(Phaser.Scenes.Events.DESTROY, connection.stop)
     const keys = this.input.keyboard!.createCursorKeys()
@@ -109,10 +109,10 @@ class Office extends Phaser.Scene {
   }
 }
 
-export function mountOffice(parent: HTMLElement, report: Report, roomId = 0) {
+export function mountOffice(parent: HTMLElement, report: Report, roomId = 0, guest = false) {
   return new Phaser.Game({
     type: Phaser.CANVAS, parent, width: 352, height: 192,
     pixelArt: true, audio: { noAudio: true }, banner: false,
-    scene: new Office(report, roomId),
+    scene: new Office(report, roomId, guest),
   })
 }
