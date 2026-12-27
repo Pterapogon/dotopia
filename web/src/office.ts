@@ -5,7 +5,7 @@ import { step } from './movement'
 type Report = (state: Snapshot | null, listen: (enabled: boolean) => void) => void
 
 class Office extends Phaser.Scene {
-  constructor(private report: Report) {
+  constructor(private report: Report, private roomId: number) {
     super('office')
   }
 
@@ -81,10 +81,11 @@ class Office extends Phaser.Scene {
         }
         avatar.setData({ x, y })
       }
-    })
+    }, this.roomId)
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, connection.stop)
     this.events.once(Phaser.Scenes.Events.DESTROY, connection.stop)
     const keys = this.input.keyboard!.createCursorKeys()
+    this.input.keyboard!.removeCapture(['LEFT', 'RIGHT', 'UP', 'DOWN'])
     const controls = [
       [keys.left, 'ArrowLeft'], [keys.right, 'ArrowRight'],
       [keys.up, 'ArrowUp'], [keys.down, 'ArrowDown'],
@@ -96,6 +97,7 @@ class Office extends Phaser.Scene {
     }
     let nextMove = 0
     this.events.on(Phaser.Scenes.Events.UPDATE, (time: number) => {
+      if (document.querySelector('dialog[open]')) { pending = undefined; return }
       if (!self || time < nextMove) return
       const input = pending ?? controls.find(([key]) => key.isDown)
       pending = undefined
@@ -107,10 +109,10 @@ class Office extends Phaser.Scene {
   }
 }
 
-export function mountOffice(parent: HTMLElement, report: Report) {
+export function mountOffice(parent: HTMLElement, report: Report, roomId = 0) {
   return new Phaser.Game({
     type: Phaser.CANVAS, parent, width: 352, height: 192,
     pixelArt: true, audio: { noAudio: true }, banner: false,
-    scene: new Office(report),
+    scene: new Office(report, roomId),
   })
 }

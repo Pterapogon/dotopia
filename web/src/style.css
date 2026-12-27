@@ -64,3 +64,19 @@ kbd:last-child { margin-right: 8px }
   border-radius: 10px; text-decoration: none; color: #252041; font-weight: 600;
 }
 .entry .google:hover { background: #eae8ff }
+.picker, .spaces button { margin: 0; padding: 8px 12px; white-space: nowrap }
+header h2 { max-width: 30vw; text-overflow: ellipsis; white-space: nowrap; overflow: hidden }
+.spaces {
+  color: inherit; background: #241f42; padding: 20px 28px; border: 2px solid #8173bd;
+  border-radius: 18px; width: min(540px, 80vw); max-height: 75vh; overflow-wrap: anywhere;
+}
+.spaces::backdrop { background: #0f0b24b8 }
+.spaces .row, .rooms { display: flex; gap: 12px; align-items: center; margin: 12px 0 }
+.spaces .row { justify-content: space-between }
+.spaces article { border-top: 1px solid #534c73; margin-top: 18px }
+.spaces article strong { color: #83f3cb }
+.floor { padding-left: 16px; border-left: 3px solid #534c73; color: #d6c7ff }
+.rooms { flex-wrap: wrap }
+.spaces .rooms button, .spaces [aria-current] { white-space: normal }
+.spaces [aria-current=true] { background: #83f3cb; color: #241f42 }
+.spaces input { display: block; width: 95%; padding: 10px; margin-top: 10px; font-size: 16px }
