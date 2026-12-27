@@ -68,3 +68,22 @@ func TestRejectSpaceInputs(t *testing.T) {
 		}
 	}
 }
+
+func TestRejectAdminInputs(t *testing.T) {
+	mux := http.NewServeMux()
+	fixtureSpaces().endpoints(mux)
+	for _, method := range []string{"PUT", "DELETE"} {
+		for _, tc := range []struct {
+			target, src string
+			want        int
+		}{{"1", "", 403}, {"1", "https://example.invalid", 403}, {"0", origin, 404}} {
+			r := httptest.NewRequest(method, "/api/offices/1/admins/"+tc.target, nil)
+			r.Header.Set("Origin", tc.src)
+			w := httptest.NewRecorder()
+			mux.ServeHTTP(w, r)
+			if w.Code != tc.want {
+				t.Error(method, tc, w.Code)
+			}
+		}
+	}
+}

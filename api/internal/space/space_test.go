@@ -7,7 +7,7 @@ import (
 
 func TestPermissions(t *testing.T) {
 	for role, want := range map[Role]bool{Owner: true, Admin: true, Guest: false, "": false, "unknown": false} {
-		if role.CanEdit() != want {
+		if role.CanEdit() != want || role.CanManageAdmins() != (role == Owner) {
 			t.Error(role)
 		}
 	}

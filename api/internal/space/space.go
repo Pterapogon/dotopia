@@ -45,3 +45,5 @@ type Office struct {
 	Role   Role    `json:"role"`
 	Floors []Floor `json:"floors"`
 }
+
+func (r Role) CanManageAdmins() bool { return r == Owner }

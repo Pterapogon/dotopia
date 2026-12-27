@@ -30,6 +30,11 @@ func TestHierarchy(t *testing.T) {
 		}
 		return id
 	}
+	b, err := s.Create(ctx, rand.Text()+"@example.invalid", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.db.ExecContext(ctx, "DELETE FROM users WHERE id=?", b.ID)
 	id := create(0, 0, "星の森")
 	defer s.db.ExecContext(ctx, "DELETE FROM offices WHERE id=?", id)
 	f := create(id, 0, "研究棟")
@@ -48,5 +53,33 @@ func TestHierarchy(t *testing.T) {
 	}
 	if _, err = s.CreateSpace(ctx, -1, id, 0, "越境"); err != space.ErrDenied {
 		t.Fatal("not a member")
+	}
+	if s.SetAdmin(ctx, a.ID, id, a.ID, false) != space.ErrDenied || s.SetAdmin(ctx, b.ID, id, b.ID, true) != space.ErrDenied {
+		t.Fatal("invalid owner change")
+	}
+	if err := s.SetAdmin(ctx, a.ID, id, b.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	ids, err := s.Admins(ctx, a.ID, id)
+	if err != nil || len(ids) != 1 || ids[0] != b.ID {
+		t.Fatal(ids, err)
+	}
+	if s.SetAdmin(ctx, a.ID, id, b.ID, true) != space.ErrConflict {
+		t.Fatal("duplicate")
+	}
+	if _, err := s.Admins(ctx, b.ID, id); err != space.ErrDenied {
+		t.Fatal("exposed membership")
+	}
+	if s.SetAdmin(ctx, b.ID, id, b.ID, false) != space.ErrDenied {
+		t.Fatal("admin managed members")
+	}
+	if _, err := s.CreateSpace(ctx, b.ID, id, f, "小部屋"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.CreateSpace(ctx, b.ID, other, 0, "越境"); err != space.ErrDenied {
+		t.Fatal("cross office")
+	}
+	if s.CanEnter(ctx, b.ID, room) != nil || s.SetAdmin(ctx, a.ID, id, b.ID, false) != nil || s.CanEnter(ctx, b.ID, room) != space.ErrDenied {
+		t.Fatal("revocation")
 	}
 }
