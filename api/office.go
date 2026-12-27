@@ -17,12 +17,16 @@ type participant struct {
 }
 
 type session struct {
-	player   participant
-	lastStep time.Time
-	changed  chan struct{}
+	listening bool
+	group     []int
+	grant     *voiceGrant
+	player    participant
+	lastStep  time.Time
+	changed   chan struct{}
 }
 
 type office struct {
+	voice   issuer
 	plan    floor.Plan
 	mu      sync.Mutex
 	nextID  int
@@ -35,6 +39,7 @@ func newOffice(plan floor.Plan) *office {
 
 // Call under mu. A slow client needs only the latest snapshot.
 func (o *office) notify() {
+	o.regroup()
 	for _, s := range o.members {
 		select {
 		case s.changed <- struct{}{}:
@@ -65,14 +70,16 @@ func (o *office) leave(id int) {
 }
 
 type snapshot struct {
-	Self    int           `json:"self"`
-	Players []participant `json:"players"`
+	VoiceAvailable bool          `json:"voiceAvailable"`
+	Grant          *voiceGrant   `json:"grant,omitempty"`
+	Self           int           `json:"self"`
+	Players        []participant `json:"players"`
 }
 
 func (o *office) state(id int) snapshot {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	state := snapshot{Self: id}
+	state := snapshot{Self: id, VoiceAvailable: o.voice.enabled(), Grant: o.members[id].grant}
 	for _, s := range o.members {
 		state.Players = append(state.Players, s.player)
 	}
@@ -99,10 +106,15 @@ func (o *office) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		defer cancelRead()
 		for {
 			var input struct {
+				Listening *bool  `json:"listening,omitempty"`
 				Direction string `json:"direction"`
 			}
 			if wsjson.Read(ctx, conn, &input) != nil {
 				return
+			}
+			if input.Listening != nil {
+				o.optIn(id, *input.Listening)
+				continue
 			}
 			if !o.move(id, input.Direction, time.Now()) {
 				return
