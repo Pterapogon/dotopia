@@ -15,3 +15,11 @@ func (s Scope) Valid() bool {
 }
 
 func (r Role) CanInvite() bool { return r == Owner || r == Admin }
+
+type Request struct {
+	ID     int64  `json:"id"`
+	Name   string `json:"name"`
+	Office string `json:"office"`
+	Floor  string `json:"floor"`
+	Room   string `json:"room"`
+}

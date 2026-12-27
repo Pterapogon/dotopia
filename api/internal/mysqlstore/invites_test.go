@@ -45,4 +45,28 @@ func TestInvitations(t *testing.T) {
 	if err := s.Invite(ctx, u.ID, scope, link); err != nil {
 		t.Fatal(err)
 	}
+	guest := rand.Text()
+	if s.Apply(ctx, link, guest, " ") != space.ErrName {
+		t.Fatal("blank name")
+	}
+	if err := s.Apply(ctx, link, guest, " 星 "); err != nil {
+		t.Fatal(err)
+	}
+	if s.Apply(ctx, link, rand.Text(), "別人") != space.ErrDenied {
+		t.Fatal("link reused")
+	}
+	list, err := s.Pending(ctx, u.ID)
+	if err != nil || len(list) != 1 || list[0].Name != "星" || list[0].Room != floor.Rooms[0].Name {
+		t.Fatal(list, err)
+	}
+	id := list[0].ID
+	if s.Decide(ctx, -1, id, true) != space.ErrDenied {
+		t.Fatal("wrong host")
+	}
+	if err := s.Decide(ctx, u.ID, id, false); err != nil {
+		t.Fatal(err)
+	}
+	if s.Decide(ctx, u.ID, id, true) != space.ErrDenied {
+		t.Fatal("rejected request changed")
+	}
 }

@@ -68,3 +68,43 @@ func (s *Store) Invite(ctx context.Context, host int64, scope space.Scope, link 
 	}
 	return tx.Commit()
 }
+
+func (s *Store) Apply(ctx context.Context, link, guest, raw string) error {
+	name, err := space.Name(raw)
+	if err != nil {
+		return err
+	}
+	if link == "" || guest == "" {
+		return space.ErrDenied
+	}
+	return changed(s.db.ExecContext(ctx, `UPDATE invitations SET status='pending',guest_hash=?,display_name=?,link_hash=NULL
+ WHERE link_hash=? AND status='issued' AND expires_at>UTC_TIMESTAMP(6)`, digest(guest), name, digest(link)))
+}
+
+func (s *Store) Pending(ctx context.Context, host int64) ([]space.Request, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT i.id,i.display_name,o.name,COALESCE(f.name,''),COALESCE(r.name,'')
+ FROM invitations i JOIN offices o ON i.office_id=o.id
+ LEFT JOIN floors f ON i.floor_id=f.id LEFT JOIN rooms r ON i.room_id=r.id
+ WHERE i.host=? AND i.status='pending' AND i.expires_at>UTC_TIMESTAMP(6) ORDER BY i.id`, host)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	requests := []space.Request{}
+	for rows.Next() {
+		var request space.Request
+		if err := rows.Scan(&request.ID, &request.Name, &request.Office, &request.Floor, &request.Room); err != nil {
+			return nil, err
+		}
+		requests = append(requests, request)
+	}
+	return requests, rows.Err()
+}
+
+func (s *Store) Decide(ctx context.Context, host, id int64, approve bool) error {
+	status := "rejected"
+	if approve {
+		status = "approved"
+	}
+	return changed(s.db.ExecContext(ctx, `UPDATE invitations SET status=? WHERE id=? AND host=? AND status='pending' AND expires_at>UTC_TIMESTAMP(6)`, status, id, host))
+}

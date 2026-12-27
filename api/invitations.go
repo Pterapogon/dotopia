@@ -53,3 +53,59 @@ func (s spaces) invite(w http.ResponseWriter, r *http.Request) {
 	}
 	respond(w, 201, map[string]string{"url": origin + "/#invite=" + link})
 }
+
+const guestCookie = "__Host-dotopia-guest"
+
+func (s spaces) apply(w http.ResponseWriter, r *http.Request) {
+	var input struct{ Link, Name string }
+	if !readPost(w, r, &input) {
+		return
+	}
+	guest := rand.Text()
+	if err := s.store.Apply(r.Context(), input.Link, guest, input.Name); err != nil {
+		spaceFailure(w, err)
+		return
+	}
+	http.SetCookie(w, cookie(guestCookie, guest, int(space.InviteLifetime.Seconds())))
+	w.WriteHeader(204)
+}
+
+func (s spaces) pending(w http.ResponseWriter, r *http.Request) {
+	user, err := s.current(r)
+	if err != nil {
+		authFailure(w, err)
+		return
+	}
+	requests, err := s.store.Pending(r.Context(), user.ID)
+	if err != nil {
+		spaceFailure(w, err)
+		return
+	}
+	respond(w, 200, requests)
+}
+
+func (s spaces) decide(w http.ResponseWriter, r *http.Request) {
+	var input struct{ Approve *bool }
+	if !readPost(w, r, &input) {
+		return
+	}
+	if input.Approve == nil {
+		w.WriteHeader(400)
+		return
+	}
+	user, err := s.current(r)
+	if err != nil {
+		authFailure(w, err)
+		return
+	}
+	id, err := pathID(r, "id")
+	if err != nil {
+		spaceFailure(w, err)
+		return
+	}
+	if err := s.store.Decide(r.Context(), user.ID, id, *input.Approve); err != nil {
+		spaceFailure(w, err)
+		return
+	}
+	w.WriteHeader(204)
+}
