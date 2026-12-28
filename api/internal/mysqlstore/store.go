@@ -29,7 +29,7 @@ func Open(ctx context.Context, password string) (*Store, error) {
 	db := sql.OpenDB(connector)
 	db.SetMaxOpenConns(10)
 	db.SetConnMaxLifetime(3 * time.Minute)
-	for _, ddl := range []string{
+	schema := []string{
 		`CREATE TABLE IF NOT EXISTS users (
    id BIGINT PRIMARY KEY AUTO_INCREMENT,
    email VARCHAR(254) COLLATE utf8mb4_bin NOT NULL UNIQUE,
@@ -48,7 +48,8 @@ func Open(ctx context.Context, password string) (*Store, error) {
    INDEX (expires_at),
    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
   )`,
-	} {
+	}
+	for _, ddl := range append(schema, spaceSchema...) {
 		if _, err := db.ExecContext(ctx, ddl); err != nil {
 			db.Close()
 			return nil, err
