@@ -93,7 +93,7 @@ func (o *office) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := o.verify(r); err != nil {
-		authFailure(w, err)
+		spaceFailure(w, err)
 		return
 	}
 	conn, err := websocket.Accept(w, r, nil)
