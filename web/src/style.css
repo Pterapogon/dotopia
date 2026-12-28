@@ -80,3 +80,10 @@ header h2 { max-width: 30vw; text-overflow: ellipsis; white-space: nowrap; overf
 .spaces .rooms button, .spaces [aria-current] { white-space: normal }
 .spaces [aria-current=true] { background: #83f3cb; color: #241f42 }
 .spaces input { display: block; width: 95%; padding: 10px; margin-top: 10px; font-size: 16px }
+.spaces select, .entry select {
+  display: block; width: 100%; font: inherit; color: white; padding: 10px; margin-top: 8px;
+  background: #17132e; border: 1px solid #786998; border-radius: 8px;
+}
+.spaces p { font-size: 14px; color: #d6c7ff }
+.spaces .row input { min-width: 0; margin: 0 }
+.spaces button:disabled { opacity: .6; cursor: default }
