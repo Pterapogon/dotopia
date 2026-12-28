@@ -190,3 +190,5 @@ tests で npm test を実行すると、2つのブラウザ環境を使って作
 
 オーナーと管理者が POST /api/invitations で招待URLを発行できます。office を必須とし、floor、room の順にIDを指定して範囲を絞ります。発行時点から24時間有効です。発行者の所属が削除されると失効します。
 URLのフラグメントに含まれる招待情報は機密です。ログやPRに貼らず、招待相手だけに共有してください。DBにはハッシュだけを保存します。
+
+ゲストは表示名で POST /api/guest/apply に申請します。リンクは最初の申請で消費され、同じブラウザでは最後に受け付けたゲスト申請のCookieだけが有効です。発行者本人だけが GET /api/invitations/pending で申請を確認し、POST /api/invitations/{id}/decision で一度だけ承認または拒否できます。
