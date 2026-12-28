@@ -3,7 +3,7 @@ const { randomUUID } = require('node:crypto')
 const test = require('node:test')
 const { chromium } = require('playwright')
 
-test('2画面で入退室・距離・マイク・再参加を確認する', { timeout: 120000 }, async t => {
+async function voiceBrowser(t) {
   const browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH,
     args: [
@@ -17,7 +17,7 @@ test('2画面で入退室・距離・マイク・再参加を確認する', { ti
   t.after(() => browser.close())
 
   const button = (page, name) => page.getByRole('button', { name, exact: true })
-  async function join(checkLogin = false) {
+  async function join(checkLogin = false, proximity = true) {
     const context = await browser.newContext()
     const page = await context.newPage()
     // Inspect only aggregate audio counters. Never record tokens or raw audio.
@@ -67,10 +67,15 @@ test('2画面で入退室・距離・マイク・再参加を確認する', { ti
       await page.getByLabel('パスワード').fill(secret)
       await button(page, 'ログイン').click()
     }
-    await button(page, '近くの人と通話する').click()
+    if (proximity) await button(page, '近くの人と通話する').click()
     return page
   }
 
+  return { join, button }
+}
+
+test('2画面で入退室・距離・マイク・再参加を確認する', { timeout: 120000 }, async t => {
+  const { join, button } = await voiceBrowser(t)
   const a = await join(true)
   const waiting = '近くの参加者を待っています'
   await a.getByText(waiting).waitFor()
@@ -125,4 +130,43 @@ test('Google ログインの表示と認証失敗後の復帰', async t => {
   await page.getByText(/Google でのログインに失敗/).waitFor()
   assert.equal(await google.count(), 0)
   await page.getByRole('button', { name: 'ログイン', exact: true }).waitFor()
+})
+
+test('同じルームの近接通話に限定通話の音声が届かない', { timeout: 120000 }, async t => {
+  const { join, button } = await voiceBrowser(t)
+  const host = await join(false, false)
+  const invited = await join(false, false)
+  await host.getByText('2人が在室中').waitFor()
+
+  async function invite() {
+    await button(host, '限定通話').click()
+    await host.getByRole('checkbox').check()
+    await button(host, '選んだ相手を招待').click()
+  }
+  await invite()
+  await button(invited, '辞退する').click()
+  await button(host, '限定通話').waitFor()
+  await invite()
+  await button(invited, '参加する').click()
+  for (const page of [host, invited]) await button(page, 'ミュート解除').waitFor()
+
+  const c = await join()
+  const d = await join()
+  await host.getByText('4人が在室中').waitFor()
+  for (const page of [c, d]) {
+    await button(page, 'ミュート解除').waitFor()
+    assert.equal(await page.getByText(/参加中　|応答待ち　/).count(), 0)
+  }
+  await button(host, 'ミュート解除').click()
+  await invited.waitForFunction(() => window.receivingAudio())
+  // Both outsiders have working WebRTC connections, with their own mics muted.
+  for (const page of [c, d]) {
+    assert.equal(await page.evaluate(() => window.receivingAudio()), false)
+    assert.equal(await page.locator('audio').count(), 0)
+  }
+  await button(host, '全員の通話を終了').click()
+  await host.waitForFunction(() => !window.micActive())
+  await button(invited, '限定通話').waitFor()
+  await button(c, 'ミュート解除').click()
+  await d.waitForFunction(() => window.receivingAudio())
 })
