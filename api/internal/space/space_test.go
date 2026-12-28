@@ -23,3 +23,16 @@ func TestNames(t *testing.T) {
 		}
 	}
 }
+
+func TestInvite(t *testing.T) {
+	for _, role := range []Role{Owner, Admin, Guest, ""} {
+		if role.CanInvite() != (role == Owner || role == Admin) {
+			t.Error(role)
+		}
+	}
+	for scope, want := range map[Scope]bool{{}: false, {1, 0, 0}: true, {1, 2, 0}: true, {1, 2, 3}: true, {1, 0, 3}: false, {1, -2, 0}: false} {
+		if scope.Valid() != want {
+			t.Error(scope)
+		}
+	}
+}
