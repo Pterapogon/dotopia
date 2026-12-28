@@ -1,3 +1,4 @@
+import { Guest } from "./Guest"
 import { useEffect, useState, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import i18next from 'i18next'
@@ -128,4 +129,8 @@ function App() {
   </main>
 }
 
-createRoot(document.getElementById('root')!).render(<App />)
+const invited = location.hash.startsWith('#invite=')
+const link = invited ? location.hash.slice('#invite='.length) : ''
+window.addEventListener('hashchange', () => location.reload())
+const root = createRoot(document.getElementById('root')!)
+root.render(invited || location.hash === '#guest' ? <Guest link={link} /> : <App />)
