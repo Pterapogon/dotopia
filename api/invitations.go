@@ -109,3 +109,23 @@ func (s spaces) decide(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(204)
 }
+
+const guestSocket = "GET /api/guest/rooms/{room}/socket"
+
+func guestOf(r *http.Request) string {
+	c, err := r.Cookie(guestCookie)
+	if err != nil {
+		return ""
+	}
+	return c.Value
+}
+
+func (s spaces) visit(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	v, err := s.store.Visit(r.Context(), guestOf(r), 0)
+	if err != nil {
+		spaceFailure(w, err)
+		return
+	}
+	respond(w, 200, v)
+}

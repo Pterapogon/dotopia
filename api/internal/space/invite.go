@@ -23,3 +23,20 @@ type Request struct {
 	Floor  string `json:"floor"`
 	Room   string `json:"room"`
 }
+
+type Visit struct {
+	Status string `json:"status"`
+	Rooms  []Room `json:"rooms"`
+}
+
+func (v Visit) Allows(room int64) bool {
+	if v.Status != "approved" {
+		return false
+	}
+	for _, candidate := range v.Rooms {
+		if candidate.ID == room {
+			return true
+		}
+	}
+	return false
+}

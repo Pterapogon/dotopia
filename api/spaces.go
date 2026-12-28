@@ -24,6 +24,7 @@ func pathID(r *http.Request, name string) (int64, error) {
 }
 
 type catalog interface {
+	Visit(context.Context, string, int64) (space.Visit, error)
 	Apply(context.Context, string, string, string) error
 	Pending(context.Context, int64) ([]space.Request, error)
 	Decide(context.Context, int64, int64, bool) error
@@ -41,6 +42,20 @@ type spaces struct {
 }
 
 func (s spaces) verify(r *http.Request) error {
+	if r.Pattern == guestSocket {
+		room, err := pathID(r, "room")
+		if err != nil {
+			return err
+		}
+		v, err := s.store.Visit(r.Context(), guestOf(r), room)
+		if err != nil {
+			return err
+		}
+		if !v.Allows(room) {
+			return space.ErrDenied
+		}
+		return nil
+	}
 	user, err := s.current(r)
 	if err != nil {
 		return err
@@ -71,6 +86,7 @@ func spaceFailure(w http.ResponseWriter, err error) {
 func (s spaces) endpoints(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/invitations", s.invite)
 	mux.HandleFunc("POST /api/guest/apply", s.apply)
+	mux.HandleFunc("GET /api/guest/visit", s.visit)
 	mux.HandleFunc("GET /api/invitations/pending", s.pending)
 	mux.HandleFunc("POST /api/invitations/{id}/decision", s.decide)
 	mux.HandleFunc("GET /api/offices/{office}/admins", s.admins)

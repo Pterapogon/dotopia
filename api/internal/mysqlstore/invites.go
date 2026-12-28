@@ -108,3 +108,39 @@ func (s *Store) Decide(ctx context.Context, host, id int64, approve bool) error 
 	}
 	return changed(s.db.ExecContext(ctx, `UPDATE invitations SET status=? WHERE id=? AND host=? AND status='pending' AND expires_at>UTC_TIMESTAMP(6)`, status, id, host))
 }
+
+// A nonzero room narrows the query for periodic WebSocket authorization.
+func (s *Store) Visit(ctx context.Context, guest string, room int64) (space.Visit, error) {
+	v := space.Visit{Rooms: []space.Room{}}
+	if guest == "" {
+		return v, space.ErrDenied
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT i.status,r.id,CONCAT(o.name,' / ',f.name,' / ',r.name)
+ FROM invitations i
+ JOIN offices o ON o.id=i.office_id
+ LEFT JOIN floors f ON i.status='approved' AND f.office_id=i.office_id AND (i.floor_id IS NULL OR i.floor_id=f.id)
+ LEFT JOIN rooms r ON r.floor_id=f.id AND (i.room_id IS NULL OR i.room_id=r.id)
+ WHERE i.guest_hash=? AND i.expires_at>UTC_TIMESTAMP(6) AND (?=0 OR r.id=?)
+ ORDER BY f.id,r.id`, digest(guest), room, room)
+	if err != nil {
+		return v, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id sql.NullInt64
+		var path sql.NullString
+		if err := rows.Scan(&v.Status, &id, &path); err != nil {
+			return v, err
+		}
+		if id.Valid {
+			v.Rooms = append(v.Rooms, space.Room{ID: id.Int64, Name: path.String})
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return v, err
+	}
+	if v.Status == "" {
+		return v, space.ErrDenied
+	}
+	return v, nil
+}

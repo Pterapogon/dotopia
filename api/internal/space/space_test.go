@@ -36,3 +36,17 @@ func TestInvite(t *testing.T) {
 		}
 	}
 }
+
+func TestUnapprovedCannotEnter(t *testing.T) {
+	for _, status := range []string{"pending", "rejected", "issued", ""} {
+		if (Visit{Status: status, Rooms: []Room{{ID: 1}}}).Allows(1) {
+			t.Error(status)
+		}
+	}
+}
+func TestRoomScope(t *testing.T) {
+	v := Visit{Status: "approved", Rooms: []Room{{ID: 1}}}
+	if v.Allows(2) || !v.Allows(1) {
+		t.Fatal("room boundary")
+	}
+}
