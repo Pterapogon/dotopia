@@ -34,9 +34,10 @@ func (o *office) optIn(id int, on bool) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	s := o.members[id]
-	if !o.voice.enabled() || s == nil || s.listening == on {
+	if !o.voice.enabled() || s == nil || s.listening == on || o.calls.ViewFor(id) != nil {
 		return
 	}
+	s.privateFailed = false
 	s.listening = on
 	o.notify()
 }
@@ -49,7 +50,15 @@ func (o *office) regroup() {
 	}
 	var ids []int
 	for id, s := range o.members {
-		if s.listening {
+		if v := o.calls.ViewFor(id); v != nil {
+			if id == v.Host {
+				o.assign(v.Joined)
+			}
+			if slices.Contains(v.Pending, id) {
+				s.grant = nil
+				s.group = nil
+			}
+		} else if s.listening {
 			ids = append(ids, id)
 		} else {
 			s.group = nil
@@ -72,19 +81,23 @@ func (o *office) regroup() {
 		}
 	}
 	for _, group := range groups {
-		first := o.members[group[0]]
-		if slices.Equal(group, first.group) {
-			continue
-		}
-		// Never reuse a room after its membership changes.
-		room := rand.Text()
-		for _, id := range group {
-			s := o.members[id]
-			s.group = group
-			s.grant = nil
-			if len(group) > 1 {
-				s.grant = o.voice.grant(room, id)
-			}
+		o.assign(group)
+	}
+}
+
+func (o *office) assign(group []int) {
+	first := o.members[group[0]]
+	if slices.Equal(group, first.group) {
+		return
+	}
+	// Never reuse a room after its membership changes.
+	room := rand.Text()
+	for _, id := range group {
+		s := o.members[id]
+		s.group = group
+		s.grant = nil
+		if len(group) > 1 {
+			s.grant = o.voice.grant(room, id)
 		}
 	}
 }
