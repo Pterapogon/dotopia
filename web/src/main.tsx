@@ -5,6 +5,7 @@ import translation from './ja.json'
 import { checkHealth } from './health'
 import './style.css'
 import { SignIn, type User } from './SignIn'
+import { Spaces, type Place } from './Spaces'
 import { Voice } from './Voice'
 import type { Snapshot } from './presence'
 
@@ -45,11 +46,12 @@ function App() {
     }
   }
 
+  const [place, setPlace] = useState<Place>()
   const [count, setCount] = useState<number | null>(null)
   const [voice, setVoice] = useState<{ state: Snapshot, listen: (on: boolean) => void }>()
   const room = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (!user) return
+    if (!user) { setPlace(undefined); return }
     let game: import('phaser').Game | undefined
     let active = true
     import('./office').then(({ mountOffice }) => {
@@ -58,13 +60,13 @@ function App() {
         if (!state) void identify()
         setCount(state?.players.length ?? 0)
         setVoice(state?.voiceAvailable ? { state, listen } : undefined)
-      })
+      }, place?.id)
     })
     return () => {
       active = false
       game?.destroy(true)
     }
-  }, [user?.id])
+  }, [user?.id, place?.id])
 
   return <main>
     <header>
@@ -76,7 +78,12 @@ function App() {
       </svg>
       <h1>dotopia</h1>
       {user && <>
-      <h2>{t('room')}</h2>
+      <Spaces key={user.id} current={place?.id ?? 0} enter={next => {
+        setVoice(undefined)
+        setCount(null)
+        setPlace(next)
+      }} />
+      <h2 title={place?.name}>{place?.name ?? t('room')}</h2>
       <span aria-live="polite" className="presence">
         {count === null ? t('connecting') : count ? t('present', { count }) : t('reconnecting')}
       </span>
@@ -93,7 +100,7 @@ function App() {
     {user === undefined ? <section>{!error && t('checking')}</section> :
       !user ? <SignIn login={setUser} /> : <>
     <section>
-      <div ref={room} className="office" role="img" aria-label={t('room')} />
+      <div key={place?.id} ref={room} className="office" role="img" aria-label={place?.name ?? t('room')} />
     </section>
     <footer><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd>{t('move')}
       {voice && <Voice key={voice.state.self} grant={voice.state.grant} listen={voice.listen} />}

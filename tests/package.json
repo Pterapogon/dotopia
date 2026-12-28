@@ -2,7 +2,7 @@
   "name": "dotopia-browser-tests",
   "private": true,
   "scripts": {
-    "test": "node --test office.test.cjs"
+    "test": "node --test --test-concurrency=1 *.test.cjs"
   },
   "devDependencies": {
     "playwright": "1.62.1"
