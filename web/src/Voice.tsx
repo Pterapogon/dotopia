@@ -1,19 +1,61 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Room } from 'livekit-client'
 import i18next from 'i18next'
-import type { Grant } from './presence'
+import type { SendVoice, Snapshot } from './presence'
 
-export function Voice({ grant, listen }: { grant?: Grant, listen: (on: boolean) => void }) {
-  const [enabled, setEnabled] = useState(false)
-  function toggle() {
-    listen(!enabled)
-    setEnabled(!enabled)
-  }
-  return <div className="voice">
-    {enabled && (grant ? <Call key={grant.room} token={grant.token} /> :
-      <span role="status">{i18next.t('waiting')}</span>)}
-    <button onClick={toggle}>{i18next.t(enabled ? 'leaveVoice' : 'enableVoice')}</button>
+const numbers = (ids: number[]) => ids.map(id => '#' + id).join(' · ')
+
+export function Voice({ state, listen }: { state: Snapshot, listen: SendVoice }) {
+  const t = i18next.t.bind(i18next)
+  const { self, grant, listening, private: call } = state
+  const incoming = call?.pending.includes(self)
+  const audio = grant && <Call key={grant.room} token={grant.token} />
+  if (call) return <div className="voice private">
+    <div role="status">
+      <strong>{incoming ? t('privateIncoming', { host: call.host }) : t('privateTitle')}</strong>
+      <div>{t('privateJoined', { ids: numbers(call.joined) })}</div>
+      {call.pending.length > 0 && <div>{t('privateWaiting', { ids: numbers(call.pending) })}</div>}
+    </div>
+    {incoming ? <button onClick={() => listen({ action: 'accept', id: call.id })}>{t('privateAccept')}</button> : audio}
+    <button onClick={() => listen({ action: 'leave', id: call.id })}>
+      {t(incoming ? 'privateDecline' : call.host === self ? 'privateEnd' : 'privateLeave')}
+    </button>
   </div>
+  return <div className="voice">
+    {listening && (audio || <span role="status">{t('waiting')}</span>)}
+    <button onClick={() => listen(!listening)}>{t(listening ? 'leaveVoice' : 'enableVoice')}</button>
+    {!listening && <Invite state={state} listen={listen} />}
+  </div>
+}
+
+function Invite({ state, listen }: { state: Snapshot, listen: SendVoice }) {
+  const t = i18next.t.bind(i18next)
+  const dialog = useRef<HTMLDialogElement>(null)
+  const peers = state.players.filter(p => p.id !== state.self).sort((a, b) => a.id - b.id)
+  const [selected, setSelected] = useState<number[]>([])
+  const targets = peers.filter(p => selected.includes(p.id)).map(p => p.id)
+  return <>
+    <button onClick={() => { setSelected([]); dialog.current?.showModal() }}>{t('privateTitle')}</button>
+    {state.privateFailed && <span role="alert">{t('privateFailed')}</span>}
+    <dialog className="spaces private-picker" ref={dialog} aria-label={t('privateTitle')}>
+      <div className="row"><strong>{t('privateTitle')}</strong>
+        <button onClick={() => dialog.current?.close()}>{t('close')}</button>
+      </div>
+      <p>{t('privateHint', { self: state.self })}</p>
+      {!peers.length && <p>{t('privateEmpty')}</p>}
+      <div className="rooms">
+        {peers.map(({ id }) => <label key={id}>
+          <input type="checkbox" checked={selected.includes(id)}
+            onChange={e => setSelected(e.target.checked ? [...selected, id] : selected.filter(n => n !== id))} />
+          #{id}
+        </label>)}
+      </div>
+      <button disabled={!targets.length} onClick={() => {
+        dialog.current?.close()
+        listen({ action: 'invite', targets })
+      }}>{t('privateSend')}</button>
+    </dialog>
+  </>
 }
 
 function Call({ token }: { token: string }) {

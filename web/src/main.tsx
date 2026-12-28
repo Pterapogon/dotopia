@@ -8,7 +8,7 @@ import './style.css'
 import { SignIn, type User } from './SignIn'
 import { Spaces, type Place } from './Spaces'
 import { Voice } from './Voice'
-import type { Snapshot } from './presence'
+import type { Snapshot, SendVoice } from './presence'
 
 const t = await i18next.init({ lng: 'ja', resources: { ja: { translation } } })
 
@@ -61,7 +61,7 @@ function App() {
   const [revoked, setRevoked] = useState(false)
   const [place, setPlace] = useState<Place>()
   const [count, setCount] = useState<number | null>(null)
-  const [voice, setVoice] = useState<{ state: Snapshot, listen: (on: boolean) => void }>()
+  const [voice, setVoice] = useState<{ state: Snapshot, listen: SendVoice }>()
   const room = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!user) { setPlace(undefined); setRevoked(false); return }
@@ -123,7 +123,7 @@ function App() {
       <div key={place?.id} ref={room} className="office" role="img" aria-label={place?.name ?? t('room')} />
     </section>
     <footer><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd>{t('move')}
-      {voice && <Voice key={voice.state.self} grant={voice.state.grant} listen={voice.listen} />}
+      {voice && <Voice key={voice.state.self} state={voice.state} listen={voice.listen} />}
     </footer>
     </>}
   </main>

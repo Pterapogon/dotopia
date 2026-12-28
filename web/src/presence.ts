@@ -2,7 +2,11 @@ import type { Cell, directions } from './movement'
 
 export type Player = Cell & { id: number }
 export type Grant = { room: string, token: string }
+export type PrivateCall = { id: number, host: number, joined: number[], pending: number[] }
+export type VoiceAction = boolean | { action: 'invite', targets: number[] } | { action: 'accept' | 'leave', id: number }
+export type SendVoice = (action: VoiceAction) => void
 export type Snapshot = {
+  listening?: boolean, private?: PrivateCall, privateFailed?: boolean
   self: number, players: Player[], voiceAvailable?: boolean, grant?: Grant
 }
 
@@ -18,6 +22,14 @@ export function parseSnapshot(raw: string): Snapshot | null {
           !Number.isInteger(p.x) || !Number.isInteger(p.y) ||
           p.x < 1 || p.x > 20 || p.y < 3 || p.y > 10) return null
       ids.add(p.id)
+    }
+    const call = state.private
+    if (call) {
+      if (!state.voiceAvailable || state.listening || !Number.isSafeInteger(call.id) || call.id < 1 ||
+          !Array.isArray(call.joined) || !Array.isArray(call.pending) || !call.joined.includes(call.host)) return null
+      const all = [...call.joined, ...call.pending]
+      if (!all.includes(state.self) || new Set(all).size !== all.length || all.some(id => !ids.has(id))) return null
+      if (state.grant && (call.pending.includes(state.self) || call.joined.length < 2)) return null
     }
     return ids.has(state.self) ? state : null
   } catch {
@@ -49,8 +61,8 @@ export function connectOffice(update: (state: Snapshot | null) => void, roomId =
   }
   open()
   return {
-    listen(listening: boolean) {
-      if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ listening }))
+    listen(action: VoiceAction) {
+      if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(typeof action === 'boolean' ? { listening: action } : { private: action }))
     },
     move(direction: keyof typeof directions) {
       if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ direction }))
