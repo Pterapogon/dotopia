@@ -24,6 +24,8 @@ func pathID(r *http.Request, name string) (int64, error) {
 }
 
 type catalog interface {
+	Admins(context.Context, int64, int64) ([]int64, error)
+	SetAdmin(context.Context, int64, int64, int64, bool) error
 	Offices(context.Context, int64) ([]space.Office, error)
 	CreateSpace(context.Context, int64, int64, int64, string) (int64, error)
 	CanEnter(context.Context, int64, int64) error
@@ -63,6 +65,9 @@ func spaceFailure(w http.ResponseWriter, err error) {
 }
 
 func (s spaces) endpoints(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/offices/{office}/admins", s.admins)
+	mux.HandleFunc("PUT /api/offices/{office}/admins/{target}", s.admins)
+	mux.HandleFunc("DELETE /api/offices/{office}/admins/{target}", s.admins)
 	mux.HandleFunc("GET /api/offices", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		user, err := s.current(r)
@@ -164,4 +169,43 @@ func roomHandler(plan floor.Plan, verify func(*http.Request) error, voice issuer
 		}()
 		room.ServeHTTP(w, r)
 	}
+}
+
+func (s spaces) admins(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	write := r.Method == http.MethodPut || r.Method == http.MethodDelete
+	if write && r.Header.Get("Origin") != origin {
+		w.WriteHeader(http.StatusForbidden)
+		return
+	}
+	user, err := s.current(r)
+	if err != nil {
+		authFailure(w, err)
+		return
+	}
+	office, err := pathID(r, "office")
+	if err != nil {
+		spaceFailure(w, err)
+		return
+	}
+	if write {
+		target, err := pathID(r, "target")
+		if err != nil {
+			spaceFailure(w, err)
+			return
+		}
+		if err := s.store.SetAdmin(r.Context(), user.ID, office, target, r.Method == http.MethodPut); err != nil {
+			spaceFailure(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	ids, err := s.store.Admins(r.Context(), user.ID, office)
+	if err != nil {
+		spaceFailure(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(ids)
 }
