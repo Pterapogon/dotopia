@@ -126,5 +126,5 @@ func TestBlockedAndRepeatedMove(t *testing.T) {
 }
 
 func testRoutes() http.Handler {
-	return routes(testPlan(), func(*http.Request) error { return nil })
+	return routes(testPlan(), func(*http.Request) (Identity, error) { return Identity{}, nil })
 }

@@ -42,33 +42,35 @@ type spaces struct {
 	store   catalog
 }
 
-func (s spaces) verify(r *http.Request) error {
+func (s spaces) verify(r *http.Request) (Identity, error) {
 	if r.Pattern == guestSocket {
 		room, err := pathID(r, "room")
 		if err != nil {
-			return err
+			return Identity{}, err
 		}
 		v, err := s.store.Visit(r.Context(), guestOf(r), room)
 		if err != nil {
-			return err
+			return Identity{}, err
 		}
 		if !v.Allows(room) {
-			return space.ErrDenied
+			return Identity{}, space.ErrDenied
 		}
-		return nil
+		return Identity{DisplayName: v.DisplayName, Guest: true}, nil
 	}
-	user, err := s.current(r)
+	u, err := s.current(r)
 	if err != nil {
-		return err
+		return Identity{}, err
 	}
-	if r.PathValue("room") == "" {
-		return nil
-	} // shared local lobby
-	room, err := pathID(r, "room")
-	if err != nil {
-		return err
+	if r.PathValue("room") != "" {
+		room, err := pathID(r, "room")
+		if err != nil {
+			return Identity{}, err
+		}
+		if err := s.store.CanEnter(r.Context(), u.ID, room); err != nil {
+			return Identity{}, err
+		}
 	}
-	return s.store.CanEnter(r.Context(), user.ID, room)
+	return Identity{DisplayName: u.DisplayName}, nil
 }
 
 func spaceFailure(w http.ResponseWriter, err error) {
@@ -166,7 +168,7 @@ type activeRoom struct {
 }
 
 // A room stays alive while any request holds a reference, including upgrades.
-func roomHandler(plan floor.Plan, verify func(*http.Request) error, voice issuer) http.HandlerFunc {
+func roomHandler(plan floor.Plan, verify verifyPlayer, voice issuer) http.HandlerFunc {
 	var mu sync.Mutex
 	rooms := map[int64]*activeRoom{}
 	return func(w http.ResponseWriter, r *http.Request) {

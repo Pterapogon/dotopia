@@ -48,7 +48,7 @@ func TestSessionCookie(t *testing.T) {
 }
 
 func TestOfficeRequiresLogin(t *testing.T) {
-	handler := routes(testPlan(), func(*http.Request) error { return account.ErrDenied })
+	handler := routes(testPlan(), func(*http.Request) (Identity, error) { return Identity{}, account.ErrDenied })
 	req := httptest.NewRequest("GET", origin+"/api/office", nil)
 	req.Header.Set("Origin", origin)
 	w := httptest.NewRecorder()
