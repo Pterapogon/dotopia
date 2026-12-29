@@ -75,3 +75,28 @@ func TestProximityPresence(t *testing.T) {
 		t.Fatal("old connection")
 	}
 }
+
+func TestHandOrder(t *testing.T) {
+	o := newOffice(testPlan())
+	o.join()
+	o.joinAs(Identity{Guest: true})
+	raise := func(id int, up bool) { o.updatePresence(id, presenceUpdate{Raise: &up}) }
+	raise(2, true)
+	raise(1, true)
+	raise(2, true)
+	if playerFor(t, o, 1, 2).Hand != 1 || playerFor(t, o, 2, 1).Hand != 2 {
+		t.Fatal("unexpected hand order")
+	}
+	raise(2, false)
+	if playerFor(t, o, 1, 2).Hand != 0 {
+		t.Fatal("lower hand")
+	}
+	raise(2, true)
+	if playerFor(t, o, 1, 2).Hand != 3 {
+		t.Fatal("rejoin queue")
+	}
+	o.leave(2)
+	if o.join().player.Hand != 0 {
+		t.Fatal("hand survived disconnect")
+	}
+}

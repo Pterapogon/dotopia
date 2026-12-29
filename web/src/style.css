@@ -121,3 +121,7 @@ header h2 { max-width: 30vw; text-overflow: ellipsis; white-space: nowrap; overf
 .signals button { padding: 7px; font-size: 18px; background: transparent; margin: 0; border-color: transparent }
 .signals button:hover { background: #584687 }
 footer { flex-wrap: wrap; row-gap: 12px }
+.signals button[aria-pressed] { font-size: 14px; gap: 5px; white-space: nowrap }
+.signals [aria-pressed=true], .raised { background: #ffda80; color: #261a39 }
+.signals [aria-pressed=true]:hover { background: #ffe7ae }
+.raised { margin-right: 8px; font-size: 12px; padding: 3px 7px; border-radius: 6px }

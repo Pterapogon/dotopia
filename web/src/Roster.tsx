@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import i18next from 'i18next'
-import { statuses, type Player, type SendVoice, type Snapshot } from './presence'
+import { orderedPlayers, statuses, type Player, type SendVoice, type Snapshot } from './presence'
 
 export function PlayerName({ player }: { player: Player }) {
   return <span className="player-name">
@@ -14,7 +14,7 @@ export function Roster({ state, listen }: { state: Snapshot, listen: SendVoice }
   const dialog = useRef<HTMLDialogElement>(null)
   const [open, setOpen] = useState(false)
   const me = state.players.find(p => p.id === state.self)!
-  const others = state.players.filter(p => p.id !== state.self).sort((a, b) => a.id - b.id)
+  const players = orderedPlayers(state)
   return <>
     <button className="roster-toggle" aria-haspopup="dialog" onClick={() => {
       setOpen(true)
@@ -36,8 +36,8 @@ export function Roster({ state, listen }: { state: Snapshot, listen: SendVoice }
             {t(status)}
           </button>)}
         </div>
-        <ul>{[me, ...others].map(p => <li key={p.id}>
-          <div><PlayerName player={p} /> {p.id === state.self && <small>{t('yourself')}</small>}
+        <ul>{players.map(p => <li key={p.id}>
+          <div>{p.hand && <strong className="raised">{t('handRaised')}</strong>}<PlayerName player={p} /> {p.id === state.self && <small>{t('yourself')}</small>}
             {p.talkingWith?.length ? <div className="talking">
               {t('talkingWith')} {p.talkingWith.map(id => '#' + id).join(' · ')}
             </div> : null}
