@@ -108,3 +108,16 @@ header h2 { max-width: 30vw; text-overflow: ellipsis; white-space: nowrap; overf
 .activity.away { color: #ffcb89 }
 .activity.focus { color: #cbb0ff }
 .roster .talking { color: #8edcff; margin-top: 5px; font-size: 14px }
+.map-frame { position: relative }
+.badges { position: absolute; inset: 0; pointer-events: none }
+.badge {
+  position: absolute; transform: translate(-50%, -100%); padding: 3px 6px;
+  transition: left 120ms, top 120ms; white-space: nowrap; font-size: clamp(15px, 2vw, 26px);
+  background: #fff6e8; border: 2px solid #33254f; border-radius: 12px; box-shadow: 0 3px #33254f;
+}
+.badge::after { content: ''; position: absolute; left: calc(50% - 5px); bottom: -6px;
+  border: 5px solid transparent; border-top-color: #fff6e8; border-bottom: 0 }
+.signals { display: flex; gap: 2px; margin-left: 12px; background: #241f42; border-radius: 12px }
+.signals button { padding: 7px; font-size: 18px; background: transparent; margin: 0; border-color: transparent }
+.signals button:hover { background: #584687 }
+footer { flex-wrap: wrap; row-gap: 12px }

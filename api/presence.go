@@ -1,6 +1,9 @@
 package main
 
-import "net/http"
+import (
+	"net/http"
+	"time"
+)
 
 // Identity contains only fields safe to share with peers in the same room.
 type Identity struct {
@@ -10,6 +13,7 @@ type Identity struct {
 type verifyPlayer func(*http.Request) (Identity, error)
 
 type presenceUpdate struct {
+	Reaction      string  `json:"reaction"`
 	Availability  string  `json:"availability"`
 	ConnectedRoom *string `json:"connectedRoom"`
 }
@@ -28,6 +32,10 @@ func (o *office) updatePresence(id int, p presenceUpdate) {
 	defer o.mu.Unlock()
 	s := o.members[id]
 	if s == nil {
+		return
+	}
+	if p.Reaction != "" {
+		o.react(s, p.Reaction, time.Now())
 		return
 	}
 	if p.ConnectedRoom != nil {

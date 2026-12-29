@@ -13,6 +13,7 @@ import (
 )
 
 type participant struct {
+	Reaction string `json:"reaction,omitempty"`
 	Identity
 	Availability string `json:"availability"`
 	TalkingWith  []int  `json:"talkingWith,omitempty"`
@@ -21,6 +22,7 @@ type participant struct {
 }
 
 type session struct {
+	lastReaction  time.Time
 	connectedRoom string
 	privateFailed bool
 	listening     bool

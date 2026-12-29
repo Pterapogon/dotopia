@@ -1,3 +1,4 @@
+import { Badges, Signals } from './Signals'
 import { Roster } from './Roster'
 import { useEffect, useRef, useState } from 'react'
 import i18next from 'i18next'
@@ -113,8 +114,14 @@ function GuestRoom({ place, leave }: { place: Place, leave: () => void }) {
       {session ? <Roster {...session} /> : <span className="presence">{t('connecting')}</span>}
       <button onClick={leave}>{t('leaveGuest')}</button>
     </header>
-    <section><div className="office" ref={parent} role="img" aria-label={place.name} /></section>
+    <section>
+      <div className="map-frame">
+        <div className="office" ref={parent} role="img" aria-label={place.name} />
+        {session && <Badges state={session.state} />}
+      </div>
+    </section>
     <footer><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd>{t('move')}
+      {session && <Signals {...session} />}
       {session?.state.voiceAvailable && <Voice state={session.state} listen={session.listen} />}
     </footer>
   </main>
