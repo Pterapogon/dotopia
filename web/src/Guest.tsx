@@ -1,3 +1,4 @@
+import { Roster } from './Roster'
 import { useEffect, useRef, useState } from 'react'
 import i18next from 'i18next'
 import type { Place } from './Spaces'
@@ -109,7 +110,7 @@ function GuestRoom({ place, leave }: { place: Place, leave: () => void }) {
   }, [place.id])
   return <main>
     <header><h1>dotopia</h1><h2 title={place.name}>{place.name}</h2>
-      <span className="presence" aria-live="polite">{session ? t('present', { count: session.state.players.length }) : t('connecting')}</span>
+      {session ? <Roster {...session} /> : <span className="presence">{t('connecting')}</span>}
       <button onClick={leave}>{t('leaveGuest')}</button>
     </header>
     <section><div className="office" ref={parent} role="img" aria-label={place.name} /></section>
