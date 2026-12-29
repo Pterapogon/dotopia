@@ -63,3 +63,12 @@ test('挙手順に並べ、本人の行を未挙手の先頭に置く', () => {
   assert.deepEqual(orderedPlayers({ self: 1, players }).map(p => p.id), [3, 2, 1])
   assert.equal(parseSnapshot(JSON.stringify({ self: 1, players: [{ ...me, hand: -1 }] })), null)
 })
+
+test('同室の相手からのノックだけを受け付ける', () => {
+  const parse = (knocks: unknown) => parseSnapshot(JSON.stringify({ self: 1, players: [me, other], knocks }))
+  const k = { id: 3, from: 2 }
+  assert.ok(parse([k]))
+  for (const notices of [[k, k], [{ ...k, from: 1 }], [{ ...k, from: 3 }], [{ ...k, confirmed: 'yes' }]]) {
+    assert.equal(parse(notices), null)
+  }
+})

@@ -1,4 +1,13 @@
 {
+  "knock": "ノック",
+  "knockTarget": "#{{id}} にノック",
+  "knockSent": "#{{id}} にノックしました。次の送信まで10秒お待ちください。",
+  "knockUnavailable": "ノックを送れませんでした。少し待ってからお試しください。",
+  "knockIncoming": "ノックが届きました",
+  "knockReply": "ノックを確認してくれました",
+  "knockConfirm": "確認しました",
+  "dismissReply": "返信を閉じる",
+  "dismissKnock": "返信せず閉じる",
   "raiseHand": "挙手",
   "lowerHand": "手を下ろす",
   "handRaised": "挙手中",
