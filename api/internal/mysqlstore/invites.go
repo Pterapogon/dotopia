@@ -115,7 +115,7 @@ func (s *Store) Visit(ctx context.Context, guest string, room int64) (space.Visi
 	if guest == "" {
 		return v, space.ErrDenied
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT i.status,r.id,CONCAT(o.name,' / ',f.name,' / ',r.name)
+	rows, err := s.db.QueryContext(ctx, `SELECT i.status,i.display_name,r.id,CONCAT(o.name,' / ',f.name,' / ',r.name)
  FROM invitations i
  JOIN offices o ON o.id=i.office_id
  LEFT JOIN floors f ON i.status='approved' AND f.office_id=i.office_id AND (i.floor_id IS NULL OR i.floor_id=f.id)
@@ -129,7 +129,7 @@ func (s *Store) Visit(ctx context.Context, guest string, room int64) (space.Visi
 	for rows.Next() {
 		var id sql.NullInt64
 		var path sql.NullString
-		if err := rows.Scan(&v.Status, &id, &path); err != nil {
+		if err := rows.Scan(&v.Status, &v.DisplayName, &id, &path); err != nil {
 			return v, err
 		}
 		if id.Valid {

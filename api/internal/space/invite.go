@@ -25,8 +25,9 @@ type Request struct {
 }
 
 type Visit struct {
-	Status string `json:"status"`
-	Rooms  []Room `json:"rooms"`
+	DisplayName string `json:"-"`
+	Status      string `json:"status"`
+	Rooms       []Room `json:"rooms"`
 }
 
 func (v Visit) Allows(room int64) bool {

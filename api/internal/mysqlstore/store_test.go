@@ -40,6 +40,14 @@ func TestStorage(t *testing.T) {
 	if got, err := s.Current(ctx, token); err != nil || got != u {
 		t.Fatal("lookup")
 	}
+	for _, name := range []string{"月の旅人", "星の旅人", ""} {
+		if err := store.SaveDisplayName(ctx, u.ID, name); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := s.Current(ctx, token); err != nil || got.DisplayName != name || got.Email != u.Email {
+			t.Fatal("profile lookup")
+		}
+	}
 	if err = s.Revoke(ctx, token); err != nil {
 		t.Fatal("logout")
 	}
