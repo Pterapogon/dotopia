@@ -1,3 +1,4 @@
+import { PlayerName } from './Roster'
 import { useEffect, useRef, useState } from 'react'
 import type { Room } from 'livekit-client'
 import i18next from 'i18next'
@@ -9,10 +10,11 @@ export function Voice({ state, listen }: { state: Snapshot, listen: SendVoice })
   const t = i18next.t.bind(i18next)
   const { self, grant, listening, private: call } = state
   const incoming = call?.pending.includes(self)
-  const audio = grant && <Call key={grant.room} token={grant.token} />
+  const audio = grant && <Call key={grant.room} token={grant.token} roomId={grant.room} listen={listen} />
   if (call) return <div className="voice private">
     <div role="status">
       <strong>{incoming ? t('privateIncoming', { host: call.host }) : t('privateTitle')}</strong>
+      {incoming && <PlayerName player={state.players.find(p => p.id === call.host)!} />}
       <div>{t('privateJoined', { ids: numbers(call.joined) })}</div>
       {call.pending.length > 0 && <div>{t('privateWaiting', { ids: numbers(call.pending) })}</div>}
     </div>
@@ -44,10 +46,10 @@ function Invite({ state, listen }: { state: Snapshot, listen: SendVoice }) {
       <p>{t('privateHint', { self: state.self })}</p>
       {!peers.length && <p>{t('privateEmpty')}</p>}
       <div className="rooms">
-        {peers.map(({ id }) => <label key={id}>
-          <input type="checkbox" checked={selected.includes(id)}
-            onChange={e => setSelected(e.target.checked ? [...selected, id] : selected.filter(n => n !== id))} />
-          #{id}
+        {peers.map(player => <label key={player.id}>
+          <input type="checkbox" checked={selected.includes(player.id)}
+            onChange={e => setSelected(e.target.checked ? [...selected, player.id] : selected.filter(n => n !== player.id))} />
+          <PlayerName player={player} />
         </label>)}
       </div>
       <button disabled={!targets.length} onClick={() => {
@@ -58,7 +60,7 @@ function Invite({ state, listen }: { state: Snapshot, listen: SendVoice }) {
   </>
 }
 
-function Call({ token }: { token: string }) {
+function Call({ token, roomId, listen }: { token: string, roomId: string, listen: SendVoice }) {
   const current = useRef<Room | null>(null)
   const [status, setStatus] = useState<'joining' | 'joined' | 'failed'>('joining')
   const [muted, setMuted] = useState(true)
@@ -87,11 +89,18 @@ function Call({ token }: { token: string }) {
         }
       })
       room.on(RoomEvent.AudioPlaybackStatusChanged, () => setBlocked(!room.canPlaybackAudio))
+      const report = (connected: boolean) => {
+        if (!disposed) listen({ presence: { connectedRoom: connected ? roomId : '' } })
+      }
+      room.on(RoomEvent.Reconnecting, () => report(false))
+      room.on(RoomEvent.Reconnected, () => report(true))
       room.on(RoomEvent.Disconnected, () => {
+        report(false)
         if (!disposed) setStatus('failed')
       })
       await room.connect(`wss://${location.host}`, token)
       if (disposed) return void room.disconnect()
+      report(true)
       setStatus('joined')
     }
     join().catch(() => {
@@ -104,7 +113,7 @@ function Call({ token }: { token: string }) {
       current.current = null
       for (const element of audio) element.remove()
     }
-  }, [token])
+  }, [token, roomId, listen])
 
   async function toggleMic() {
     const room = current.current

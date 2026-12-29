@@ -42,3 +42,12 @@ test('表示名、ゲスト区分、在席状態を検査する', () => {
     assert.equal(parse(p), null)
   }
 })
+
+test('通話相手は同室の自分以外の参加者に限る', () => {
+  const parse = (talkingWith: unknown, voiceAvailable = true) => parseSnapshot(JSON.stringify({
+    self: 1, voiceAvailable, players: [{ ...me, talkingWith }, other],
+  }))
+  assert.ok(parse([2]))
+  for (const peers of [[1], [3], [2, 2], '2']) assert.equal(parse(peers), null)
+  assert.equal(parse([2], false), null)
+})

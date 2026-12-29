@@ -107,3 +107,4 @@ header h2 { max-width: 30vw; text-overflow: ellipsis; white-space: nowrap; overf
 .activity::before { content: '●'; margin-right: 6px; font-size: 12px }
 .activity.away { color: #ffcb89 }
 .activity.focus { color: #cbb0ff }
+.roster .talking { color: #8edcff; margin-top: 5px; font-size: 14px }

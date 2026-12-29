@@ -3,11 +3,11 @@ import type { Cell, directions } from './movement'
 export const statuses = ['available', 'away', 'focus'] as const
 export type Availability = typeof statuses[number]
 export type Player = Cell & {
-  id: number, displayName?: string, guest?: boolean, availability?: Availability
+  id: number, displayName?: string, guest?: boolean, availability?: Availability, talkingWith?: number[]
 }
 export type Grant = { room: string, token: string }
 export type PrivateCall = { id: number, host: number, joined: number[], pending: number[] }
-export type VoiceAction = boolean | { presence: { availability: Availability } } | { action: 'invite', targets: number[] } | { action: 'accept' | 'leave', id: number }
+export type VoiceAction = boolean | { presence: { availability: Availability } | { connectedRoom: string } } | { action: 'invite', targets: number[] } | { action: 'accept' | 'leave', id: number }
 export type SendVoice = (action: VoiceAction) => void
 export type Snapshot = {
   listening?: boolean, private?: PrivateCall, privateFailed?: boolean
@@ -29,6 +29,12 @@ export function parseSnapshot(raw: string): Snapshot | null {
       if (p.displayName !== undefined && (typeof p.displayName !== 'string' || [...p.displayName].length > 60)) return null
       if (p.guest !== undefined && typeof p.guest !== 'boolean') return null
       ids.add(p.id)
+    }
+    for (const p of state.players) {
+      const peers = p.talkingWith
+      if (peers === undefined) continue
+      if (!state.voiceAvailable || !Array.isArray(peers) || new Set(peers).size !== peers.length ||
+          peers.some(id => !ids.has(id) || id === p.id)) return null
     }
     const call = state.private
     if (call) {
