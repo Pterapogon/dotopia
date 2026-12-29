@@ -82,6 +82,13 @@ test('ゲスト招待の範囲・申請・承認・拒否', { timeout: 100000 },
   await click(host, '閉じる')
   await click(second, '入室する')
   for (const p of [host, second]) await p.getByText('2人が在室中').waitFor()
+  for (const p of [host, second]) {
+    await click(p, '2人が在室中')
+    const row = p.getByRole('listitem').filter({ hasText: '訪問者B' })
+    await row.getByText('ゲスト', { exact: true }).waitFor()
+    assert.equal(await p.getByLabel('表示名').count(), p === host ? 1 : 0)
+    await click(p, '閉じる')
+  }
   for (const p of [host, second]) await click(p, '近くの人と通話する')
   for (const p of [host, second]) await p.getByText('ミュート解除').waitFor()
   await click(second, '退室して移動先を選ぶ')

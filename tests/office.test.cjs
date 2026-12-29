@@ -157,6 +157,13 @@ test('同じルームの近接通話に限定通話の音声が届かない', { 
     await button(page, 'ミュート解除').waitFor()
     assert.equal(await page.getByText(/参加中　|応答待ち　/).count(), 0)
   }
+  // Nearby listeners see their own pair, never the other two private callers.
+  for (const [page, count] of [[host, 4], [c, 2]]) {
+    await button(page, '4人が在室中').click()
+    await page.getByText(/通話中の相手/).nth(count - 1).waitFor()
+    assert.equal(await page.getByText(/通話中の相手/).count(), count)
+    await button(page, '閉じる').click()
+  }
   await button(host, 'ミュート解除').click()
   await invited.waitForFunction(() => window.receivingAudio())
   // Both outsiders have working WebRTC connections, with their own mics muted.
@@ -169,4 +176,27 @@ test('同じルームの近接通話に限定通話の音声が届かない', { 
   await button(invited, '限定通話').waitFor()
   await button(c, 'ミュート解除').click()
   await d.waitForFunction(() => window.receivingAudio())
+})
+
+test('同室で表示名と状態を共有し、再入室で表示名だけを復元する', { timeout: 90000 }, async t => {
+  const { join, button } = await voiceBrowser(t)
+  const a = await join(false, false)
+  const b = await join(false, false)
+  for (const page of [a, b]) await button(page, '2人が在室中').click()
+  await a.getByLabel('表示名').fill('月見うさぎ')
+  await button(a, '名前を保存').click()
+  const row = b.getByRole('listitem').filter({ hasText: '月見うさぎ' })
+  await row.waitFor()
+  for (const status of ['離席中', '集中中']) {
+    await button(a, status).click()
+    await row.getByText(status).waitFor()
+  }
+  await a.reload()
+  await button(a, '2人が在室中').click()
+  await row.getByText('在席', { exact: true }).waitFor()
+  assert.equal(await a.getByLabel('表示名').inputValue(), '月見うさぎ')
+  await a.getByLabel('表示名').fill('')
+  await button(a, '名前を保存').click()
+  await row.waitFor({ state: 'detached' })
+  assert.equal(await b.getByRole('listitem').count(), 2)
 })
