@@ -75,6 +75,7 @@ test('ゲスト招待の範囲・申請・承認・拒否', { timeout: 100000 },
   await second.getByText('承認されました').waitFor()
   await t.test('承認後も隣室・共有ロビー・会員APIにはアクセスできない', async () => {
     assert.equal(await second.locator('option').count(), 1)
+    assert.equal(await second.evaluate(async () => (await fetch('/api/dm')).status), 401)
     assert.equal(await connects(second, socket(other)), false)
     assert.equal(await connects(second, '/api/office'), false)
     assert.equal(await second.evaluate(async () => (await fetch('/api/offices')).status), 401)
