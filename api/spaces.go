@@ -38,6 +38,7 @@ type catalog interface {
 }
 
 type spaces struct {
+	updates *inboxUpdates
 	current func(*http.Request) (account.User, error)
 	store   catalog
 }
@@ -226,6 +227,7 @@ func (s spaces) admins(w http.ResponseWriter, r *http.Request) {
 			spaceFailure(w, err)
 			return
 		}
+		s.updates.notify(user.ID, target)
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}

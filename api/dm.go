@@ -19,11 +19,15 @@ type messageStore interface {
 }
 
 type messages struct {
+	updates *inboxUpdates
 	store   messageStore
 	current func(*http.Request) (account.User, error)
 }
 
 func (m messages) endpoints(mux *http.ServeMux) {
+	if m.updates != nil {
+		mux.HandleFunc("GET /api/dm/socket", m.socket)
+	}
 	mux.HandleFunc("GET /api/dm", m.inbox)
 	mux.HandleFunc("GET /api/dm/{office}/{peer}", m.thread)
 	mux.HandleFunc("POST /api/dm/{office}/{peer}", m.thread)
@@ -31,7 +35,7 @@ func (m messages) endpoints(mux *http.ServeMux) {
 }
 
 func (m messages) inbox(w http.ResponseWriter, r *http.Request) {
-	u, err := m.current(r)
+	u, err := m.viewer(r)
 	if err != nil {
 		authFailure(w, err)
 		return
@@ -45,7 +49,7 @@ func (m messages) inbox(w http.ResponseWriter, r *http.Request) {
 }
 
 func (m messages) thread(w http.ResponseWriter, r *http.Request) {
-	u, err := m.current(r)
+	u, err := m.viewer(r)
 	if err != nil {
 		authFailure(w, err)
 		return
@@ -73,6 +77,7 @@ func (m messages) thread(w http.ResponseWriter, r *http.Request) {
 			spaceFailure(w, err)
 			return
 		}
+		m.updates.notify(p.Self, p.Peer)
 		w.WriteHeader(201)
 	case "POST /api/dm/{office}/{peer}/read":
 		var input struct{ Through int64 }
@@ -83,9 +88,13 @@ func (m messages) thread(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(400)
 			return
 		}
-		if _, err := m.store.ReadDM(ctx, p, input.Through); err != nil {
+		changed, err := m.store.ReadDM(ctx, p, input.Through)
+		if err != nil {
 			spaceFailure(w, err)
 			return
+		}
+		if changed {
+			m.updates.notify(p.Self)
 		}
 		w.WriteHeader(204)
 	default:
@@ -104,4 +113,13 @@ func (m messages) thread(w http.ResponseWriter, r *http.Request) {
 		}
 		respond(w, 200, page)
 	}
+}
+
+// An old tab must not post under a different account after a cookie change.
+func (m messages) viewer(r *http.Request) (account.User, error) {
+	u, err := m.current(r)
+	if expected := r.Header.Get("X-Dotopia-User"); err == nil && expected != "" && expected != strconv.FormatInt(u.ID, 10) {
+		return account.User{}, account.ErrDenied
+	}
+	return u, err
 }
