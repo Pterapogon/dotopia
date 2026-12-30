@@ -37,7 +37,11 @@ export function Roster({ state, listen }: { state: Snapshot, listen: SendVoice }
           </button>)}
         </div>
         <ul>{[me, ...others].map(p => <li key={p.id}>
-          <div><PlayerName player={p} /> {p.id === state.self && <small>{t('yourself')}</small>}</div>
+          <div><PlayerName player={p} /> {p.id === state.self && <small>{t('yourself')}</small>}
+            {p.talkingWith?.length ? <div className="talking">
+              {t('talkingWith')} {p.talkingWith.map(id => '#' + id).join(' · ')}
+            </div> : null}
+          </div>
           <span className={'activity ' + (p.availability ?? 'available')}>{t(p.availability ?? 'available')}</span>
         </li>)}</ul>
       </>}
