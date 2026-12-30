@@ -62,8 +62,30 @@ func TestDirectMessages(t *testing.T) {
 	if err != nil || len(other.Messages) != 0 {
 		t.Fatal("owner saw others' messages")
 	}
+	check := func(id int64, count, unread int) {
+		t.Helper()
+		threads, err := s.Inbox(ctx, id)
+		if err != nil || len(threads) != count || (count > 0 && threads[0].Unread != unread) {
+			t.Fatal(threads, err)
+		}
+	}
+	check(ids[0], 0, 0)
+	check(a.Self, 1, dm.PageSize)
+	check(b.Self, 1, 1)
+	if ok, err := s.ReadDM(ctx, a, page.Messages[dm.PageSize-2].ID); err != nil || !ok {
+		t.Fatal(err)
+	}
+	check(a.Self, 1, 1)
+	check(b.Self, 1, 1)
+	if ok, err := s.ReadDM(ctx, a, page.Messages[dm.PageSize-2].ID); err != nil || ok {
+		t.Fatal("idempotent", err)
+	}
 	if err := s.SetAdmin(ctx, ids[0], office, a.Peer, false); err != nil {
 		t.Fatal(err)
+	}
+	check(a.Self, 0, 0)
+	if _, err := s.ReadDM(ctx, a, 100); err != space.ErrDenied {
+		t.Fatal("read after removal")
 	}
 	if _, err := s.History(ctx, a, 0); err != space.ErrDenied {
 		t.Fatal("revoked")

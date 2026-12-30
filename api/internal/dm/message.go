@@ -35,3 +35,10 @@ type Page struct {
 }
 
 const PageSize = 50
+
+type Thread struct {
+	Office int64  `json:"office"`
+	Peer   int64  `json:"peer"`
+	Name   string `json:"name"`
+	Unread int    `json:"unread"`
+}
