@@ -1,8 +1,8 @@
 import Phaser from 'phaser'
-import { connectOffice, type Player, type Snapshot } from './presence'
+import { connectOffice, type Player, type Snapshot, type SendVoice } from './presence'
 import { step } from './movement'
 
-type Report = (state: Snapshot | null, listen: (enabled: boolean) => void) => void
+type Report = (state: Snapshot | null, listen: SendVoice) => void
 
 class Office extends Phaser.Scene {
   constructor(private report: Report, private roomId: number, private guest: boolean) {

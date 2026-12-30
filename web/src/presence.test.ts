@@ -21,3 +21,16 @@ test('音声の利用可否と矛盾した接続情報は受け取らない', ()
   const state = { self: 1, players: [me], voiceAvailable: false, grant: {} }
   assert.equal(parseSnapshot(JSON.stringify(state)), null)
 })
+
+test('限定通話の宛先と承諾状態を検証する', () => {
+  const state = { self: 1, players: [me, other], voiceAvailable: true }
+  const call = { id: 1, host: 2, joined: [2], pending: [1] }
+  const parse = (value: object) => parseSnapshot(JSON.stringify({ ...state, ...value }))
+  assert.ok(parse({ private: call }))
+  assert.equal(parse({ private: call, listening: true }), null)
+  assert.equal(parse({ private: call, grant: { token: '', room: '' } }), null)
+  assert.equal(parse({ private: { ...call, pending: [] } }), null)
+  assert.equal(parse({ private: { ...call, pending: [1, 2] } }), null)
+  assert.equal(parse({ private: { ...call, pending: [1, 3] } }), null)
+  assert.ok(parse({ private: { ...call, joined: [1, 2], pending: [] } }))
+})

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import i18next from 'i18next'
 import type { Place } from './Spaces'
-import type { Snapshot } from './presence'
+import type { Snapshot, SendVoice } from './presence'
 import { Voice } from './Voice'
 
 type Visit = { status: 'pending' | 'approved' | 'rejected', rooms: Place[] }
@@ -96,7 +96,7 @@ export function Guest({ link }: { link: string }) {
 function GuestRoom({ place, leave }: { place: Place, leave: () => void }) {
   const t = i18next.t.bind(i18next)
   const parent = useRef<HTMLDivElement>(null)
-  const [session, setSession] = useState<{ state: Snapshot, listen: (on: boolean) => void }>()
+  const [session, setSession] = useState<{ state: Snapshot, listen: SendVoice }>()
   useEffect(() => {
     let active = true
     let game: import('phaser').Game | undefined
@@ -114,7 +114,7 @@ function GuestRoom({ place, leave }: { place: Place, leave: () => void }) {
     </header>
     <section><div className="office" ref={parent} role="img" aria-label={place.name} /></section>
     <footer><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd>{t('move')}
-      {session?.state.voiceAvailable && <Voice grant={session.state.grant} listen={session.listen} />}
+      {session?.state.voiceAvailable && <Voice state={session.state} listen={session.listen} />}
     </footer>
   </main>
 }
