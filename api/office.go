@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"dotopia/api/internal/conversation"
 	"dotopia/api/internal/floor"
 	"net/http"
 	"sync"
@@ -17,15 +18,17 @@ type participant struct {
 }
 
 type session struct {
-	listening bool
-	group     []int
-	grant     *voiceGrant
-	player    participant
-	lastStep  time.Time
-	changed   chan struct{}
+	privateFailed bool
+	listening     bool
+	group         []int
+	grant         *voiceGrant
+	player        participant
+	lastStep      time.Time
+	changed       chan struct{}
 }
 
 type office struct {
+	calls   conversation.Registry
 	verify  func(*http.Request) error
 	voice   issuer
 	plan    floor.Plan
@@ -66,21 +69,28 @@ func (o *office) join() *session {
 func (o *office) leave(id int) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
+	if v := o.calls.ViewFor(id); v != nil {
+		o.calls.Leave(id, v.ID)
+	}
 	delete(o.members, id)
 	o.notify()
 }
 
 type snapshot struct {
-	VoiceAvailable bool          `json:"voiceAvailable"`
-	Grant          *voiceGrant   `json:"grant,omitempty"`
-	Self           int           `json:"self"`
-	Players        []participant `json:"players"`
+	Private        *conversation.View `json:"private,omitempty"`
+	PrivateFailed  bool               `json:"privateFailed,omitempty"`
+	Listening      bool               `json:"listening,omitempty"`
+	VoiceAvailable bool               `json:"voiceAvailable"`
+	Grant          *voiceGrant        `json:"grant,omitempty"`
+	Self           int                `json:"self"`
+	Players        []participant      `json:"players"`
 }
 
 func (o *office) state(id int) snapshot {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	state := snapshot{Self: id, VoiceAvailable: o.voice.enabled(), Grant: o.members[id].grant}
+	s := o.members[id]
+	state := snapshot{Private: o.calls.ViewFor(id), PrivateFailed: s.privateFailed, Listening: s.listening, Self: id, VoiceAvailable: o.voice.enabled(), Grant: o.members[id].grant}
 	for _, s := range o.members {
 		state.Players = append(state.Players, s.player)
 	}
@@ -101,7 +111,7 @@ func (o *office) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer conn.CloseNow()
-	conn.SetReadLimit(256)
+	conn.SetReadLimit(4096)
 	s := o.join()
 	id := s.player.ID
 	defer o.leave(id)
@@ -111,11 +121,16 @@ func (o *office) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		defer cancelRead()
 		for {
 			var input struct {
-				Listening *bool  `json:"listening,omitempty"`
-				Direction string `json:"direction"`
+				Private   *privateCommand `json:"private,omitempty"`
+				Listening *bool           `json:"listening,omitempty"`
+				Direction string          `json:"direction"`
 			}
 			if wsjson.Read(ctx, conn, &input) != nil {
 				return
+			}
+			if input.Private != nil {
+				o.privateAction(id, *input.Private)
+				continue
 			}
 			if input.Listening != nil {
 				o.optIn(id, *input.Listening)
