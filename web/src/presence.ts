@@ -5,11 +5,11 @@ export type Reaction = typeof reactions[number]
 export const statuses = ['available', 'away', 'focus'] as const
 export type Availability = typeof statuses[number]
 export type Player = Cell & {
-  reaction?: Reaction, id: number, displayName?: string, guest?: boolean, availability?: Availability, talkingWith?: number[]
+  hand?: number, reaction?: Reaction, id: number, displayName?: string, guest?: boolean, availability?: Availability, talkingWith?: number[]
 }
 export type Grant = { room: string, token: string }
 export type PrivateCall = { id: number, host: number, joined: number[], pending: number[] }
-export type VoiceAction = boolean | { presence: { reaction: Reaction } | { availability: Availability } | { connectedRoom: string } } | { action: 'invite', targets: number[] } | { action: 'accept' | 'leave', id: number }
+export type VoiceAction = boolean | { presence: { raise: boolean } | { reaction: Reaction } | { availability: Availability } | { connectedRoom: string } } | { action: 'invite', targets: number[] } | { action: 'accept' | 'leave', id: number }
 export type SendVoice = (action: VoiceAction) => void
 export type Snapshot = {
   listening?: boolean, private?: PrivateCall, privateFailed?: boolean
@@ -31,6 +31,7 @@ export function parseSnapshot(raw: string): Snapshot | null {
       if (p.displayName !== undefined && (typeof p.displayName !== 'string' || [...p.displayName].length > 60)) return null
       if (p.guest !== undefined && typeof p.guest !== 'boolean') return null
       if (p.reaction !== undefined && !reactions.includes(p.reaction)) return null
+      if (p.hand !== undefined && (!Number.isSafeInteger(p.hand) || p.hand < 1)) return null
       ids.add(p.id)
     }
     for (const p of state.players) {
@@ -92,4 +93,13 @@ export function connectOffice(update: (state: Snapshot | null) => void, roomId =
       socket.close()
     },
   }
+}
+
+export function orderedPlayers(state: Snapshot) {
+  return [...state.players].sort((a, b) => {
+    if (a.hand || b.hand) return (a.hand ?? Infinity) - (b.hand ?? Infinity)
+    if (a.id === state.self) return -1
+    if (b.id === state.self) return 1
+    return a.id - b.id
+  })
 }

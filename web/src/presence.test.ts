@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { parseSnapshot } from './presence.ts'
+import { orderedPlayers, parseSnapshot } from './presence.ts'
 
 const me = { id: 1, x: 10, y: 7 }
 const other = { id: 2, x: 10, y: 6 }
@@ -56,4 +56,10 @@ test('定義されたリアクションだけを表示する', () => {
   const parse = (reaction: string) => parseSnapshot(JSON.stringify({ self: 1, players: [{ ...me, reaction }] }))
   assert.ok(parse('clap'))
   assert.equal(parse('other'), null)
+})
+
+test('挙手順に並べ、本人の行を未挙手の先頭に置く', () => {
+  const players = [me, { ...other, hand: 2 }, { ...other, id: 3, hand: 1 }]
+  assert.deepEqual(orderedPlayers({ self: 1, players }).map(p => p.id), [3, 2, 1])
+  assert.equal(parseSnapshot(JSON.stringify({ self: 1, players: [{ ...me, hand: -1 }] })), null)
 })

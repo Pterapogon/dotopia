@@ -13,6 +13,7 @@ import (
 )
 
 type participant struct {
+	Hand     int    `json:"hand,omitempty"`
 	Reaction string `json:"reaction,omitempty"`
 	Identity
 	Availability string `json:"availability"`
@@ -34,13 +35,14 @@ type session struct {
 }
 
 type office struct {
-	calls   conversation.Registry
-	verify  verifyPlayer
-	voice   issuer
-	plan    floor.Plan
-	mu      sync.Mutex
-	nextID  int
-	members map[int]*session
+	nextHand int
+	calls    conversation.Registry
+	verify   verifyPlayer
+	voice    issuer
+	plan     floor.Plan
+	mu       sync.Mutex
+	nextID   int
+	members  map[int]*session
 }
 
 func newOffice(plan floor.Plan) *office {

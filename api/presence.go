@@ -13,6 +13,7 @@ type Identity struct {
 type verifyPlayer func(*http.Request) (Identity, error)
 
 type presenceUpdate struct {
+	Raise         *bool   `json:"raise"`
 	Reaction      string  `json:"reaction"`
 	Availability  string  `json:"availability"`
 	ConnectedRoom *string `json:"connectedRoom"`
@@ -32,6 +33,19 @@ func (o *office) updatePresence(id int, p presenceUpdate) {
 	defer o.mu.Unlock()
 	s := o.members[id]
 	if s == nil {
+		return
+	}
+	if p.Raise != nil {
+		if *p.Raise == (s.player.Hand != 0) {
+			return
+		}
+		if *p.Raise {
+			o.nextHand++
+			s.player.Hand = o.nextHand
+		} else {
+			s.player.Hand = 0
+		}
+		o.notify()
 		return
 	}
 	if p.Reaction != "" {

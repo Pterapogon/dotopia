@@ -1,4 +1,7 @@
 {
+  "raiseHand": "挙手",
+  "lowerHand": "手を下ろす",
+  "handRaised": "挙手中",
   "reactions": "リアクション",
   "wave": "手を振る",
   "clap": "拍手",
