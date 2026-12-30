@@ -23,6 +23,9 @@ type participant struct {
 }
 
 type session struct {
+	inbox         []knockNotice
+	lastKnock     time.Time
+	receipt       *knockReceipt
 	lastReaction  time.Time
 	connectedRoom string
 	privateFailed bool
@@ -35,14 +38,15 @@ type session struct {
 }
 
 type office struct {
-	nextHand int
-	calls    conversation.Registry
-	verify   verifyPlayer
-	voice    issuer
-	plan     floor.Plan
-	mu       sync.Mutex
-	nextID   int
-	members  map[int]*session
+	nextKnock int
+	nextHand  int
+	calls     conversation.Registry
+	verify    verifyPlayer
+	voice     issuer
+	plan      floor.Plan
+	mu        sync.Mutex
+	nextID    int
+	members   map[int]*session
 }
 
 func newOffice(plan floor.Plan) *office {
@@ -82,10 +86,13 @@ func (o *office) leave(id int) {
 		o.calls.Leave(id, v.ID)
 	}
 	delete(o.members, id)
+	o.removeSender(id)
 	o.notify()
 }
 
 type snapshot struct {
+	Knocks         []knockNotice      `json:"knocks,omitempty"`
+	Receipt        *knockReceipt      `json:"receipt,omitempty"`
 	Private        *conversation.View `json:"private,omitempty"`
 	PrivateFailed  bool               `json:"privateFailed,omitempty"`
 	Listening      bool               `json:"listening,omitempty"`
@@ -100,6 +107,8 @@ func (o *office) state(id int) snapshot {
 	defer o.mu.Unlock()
 	s := o.members[id]
 	state := snapshot{Private: o.calls.ViewFor(id), PrivateFailed: s.privateFailed, Listening: s.listening, Self: id, VoiceAvailable: o.voice.enabled(), Grant: o.members[id].grant}
+	state.Knocks = append([]knockNotice(nil), s.inbox...)
+	state.Receipt = s.receipt
 	state.Players = o.visiblePlayers(s)
 	return state
 }
@@ -129,6 +138,7 @@ func (o *office) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		defer cancelRead()
 		for {
 			var input struct {
+				Knock     *knockCommand   `json:"knock,omitempty"`
 				Presence  *presenceUpdate `json:"presence,omitempty"`
 				Private   *privateCommand `json:"private,omitempty"`
 				Listening *bool           `json:"listening,omitempty"`
@@ -136,6 +146,10 @@ func (o *office) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			if wsjson.Read(ctx, conn, &input) != nil {
 				return
+			}
+			if input.Knock != nil {
+				o.knock(id, *input.Knock, time.Now())
+				continue
 			}
 			if input.Presence != nil {
 				o.updatePresence(id, *input.Presence)
