@@ -34,3 +34,11 @@ test('限定通話の宛先と承諾状態を検証する', () => {
   assert.equal(parse({ private: { ...call, pending: [1, 3] } }), null)
   assert.ok(parse({ private: { ...call, joined: [1, 2], pending: [] } }))
 })
+
+test('表示名、ゲスト区分、在席状態を検査する', () => {
+  const parse = (p: object) => parseSnapshot(JSON.stringify({ self: 1, players: [{ ...me, ...p }] }))
+  assert.ok(parse({ availability: 'focus', guest: true, displayName: '月' }))
+  for (const p of [{ guest: 'true' }, { availability: 'admin' }, { displayName: [] }, { displayName: '月'.repeat(61) }]) {
+    assert.equal(parse(p), null)
+  }
+})

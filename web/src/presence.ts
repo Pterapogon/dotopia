@@ -1,9 +1,13 @@
 import type { Cell, directions } from './movement'
 
-export type Player = Cell & { id: number }
+export const statuses = ['available', 'away', 'focus'] as const
+export type Availability = typeof statuses[number]
+export type Player = Cell & {
+  id: number, displayName?: string, guest?: boolean, availability?: Availability
+}
 export type Grant = { room: string, token: string }
 export type PrivateCall = { id: number, host: number, joined: number[], pending: number[] }
-export type VoiceAction = boolean | { action: 'invite', targets: number[] } | { action: 'accept' | 'leave', id: number }
+export type VoiceAction = boolean | { presence: { availability: Availability } } | { action: 'invite', targets: number[] } | { action: 'accept' | 'leave', id: number }
 export type SendVoice = (action: VoiceAction) => void
 export type Snapshot = {
   listening?: boolean, private?: PrivateCall, privateFailed?: boolean
@@ -21,6 +25,9 @@ export function parseSnapshot(raw: string): Snapshot | null {
       if (!Number.isSafeInteger(p.id) || p.id < 1 || ids.has(p.id) ||
           !Number.isInteger(p.x) || !Number.isInteger(p.y) ||
           p.x < 1 || p.x > 20 || p.y < 3 || p.y > 10) return null
+      if (p.availability !== undefined && !statuses.includes(p.availability)) return null
+      if (p.displayName !== undefined && (typeof p.displayName !== 'string' || [...p.displayName].length > 60)) return null
+      if (p.guest !== undefined && typeof p.guest !== 'boolean') return null
       ids.add(p.id)
     }
     const call = state.private
@@ -62,7 +69,10 @@ export function connectOffice(update: (state: Snapshot | null) => void, roomId =
   open()
   return {
     listen(action: VoiceAction) {
-      if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(typeof action === 'boolean' ? { listening: action } : { private: action }))
+      if (socket.readyState !== WebSocket.OPEN) return
+      const message = typeof action === 'boolean' ? { listening: action } :
+        'presence' in action ? action : { private: action }
+      socket.send(JSON.stringify(message))
     },
     move(direction: keyof typeof directions) {
       if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ direction }))

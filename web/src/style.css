@@ -92,3 +92,18 @@ header h2 { max-width: 30vw; text-overflow: ellipsis; white-space: nowrap; overf
 .voice.private div[role=status] { max-width: 28vw; overflow-wrap: anywhere; font-size: 13px }
 .private-picker label { padding: 10px 18px; background: #393154; border-radius: 8px; cursor: pointer }
 .private-picker input { width: auto; margin: 0 8px 0 0; accent-color: #83f3cb }
+.roster-toggle { margin: 0; color: #d6c7ff; padding: 8px 12px; gap: 8px; white-space: nowrap }
+.roster .row input { color: white; background: #17132e; border: 1px solid #786998; border-radius: 8px }
+.roster [aria-pressed=true] { color: #18152e; background: #83f3cb }
+.roster ul { padding: 0; margin-bottom: 0 }
+.roster li {
+  border-top: 1px solid #49406c; display: flex; align-items: center;
+  justify-content: space-between; gap: 12px; padding: 16px 0;
+}
+.player-name small, .roster small { color: #c8bde4 }
+.player-name em { background: #44376b; font-style: normal; margin-left: 8px;
+  padding: 2px 7px; border-radius: 5px; font-size: 12px }
+.activity { font-size: 14px; white-space: nowrap; color: #83f3cb }
+.activity::before { content: '●'; margin-right: 6px; font-size: 12px }
+.activity.away { color: #ffcb89 }
+.activity.focus { color: #cbb0ff }

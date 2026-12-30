@@ -1,3 +1,4 @@
+import { Roster } from './Roster'
 import { Guest } from "./Guest"
 import { useEffect, useState, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -50,7 +51,7 @@ function App() {
       const response = await fetch('/api/auth/logout', { method: 'POST' })
       if (!response.ok) throw new Error()
       setUser(null)
-      setVoice(undefined)
+      setSession(undefined)
       setCount(null)
       setError('')
     } catch {
@@ -61,7 +62,7 @@ function App() {
   const [revoked, setRevoked] = useState(false)
   const [place, setPlace] = useState<Place>()
   const [count, setCount] = useState<number | null>(null)
-  const [voice, setVoice] = useState<{ state: Snapshot, listen: SendVoice }>()
+  const [session, setSession] = useState<{ state: Snapshot, listen: SendVoice }>()
   const room = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!user) { setPlace(undefined); setRevoked(false); return }
@@ -78,7 +79,7 @@ function App() {
           })
         }
         setCount(state?.players.length ?? 0)
-        setVoice(state?.voiceAvailable ? { state, listen } : undefined)
+        setSession(state ? { state, listen } : undefined)
       }, place?.id)
     })
     return () => {
@@ -98,15 +99,15 @@ function App() {
       <h1>dotopia</h1>
       {user && <>
       <Spaces userId={user.id} key={user.id} current={revoked ? -1 : place?.id ?? 0} enter={next => {
-        setVoice(undefined)
+        setSession(undefined)
         setCount(null)
         setRevoked(false)
         setPlace(next)
       }} />
       <h2 title={place?.name}>{place?.name ?? t('room')}</h2>
-      <span aria-live="polite" className="presence">
+      {session && !revoked ? <Roster {...session} /> : <span aria-live="polite" className="presence">
         {revoked ? t('accessLost') : count === null ? t('connecting') : count ? t('present', { count }) : t('reconnecting')}
-      </span>
+      </span>}
       </>}
       <button disabled={status === 'pending'} onClick={() => { void refresh(); void identify() }} title={t('retry')}>
         <span role="status" className={status}>{t(status)}</span>
@@ -123,7 +124,7 @@ function App() {
       <div key={place?.id} ref={room} className="office" role="img" aria-label={place?.name ?? t('room')} />
     </section>
     <footer><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd>{t('move')}
-      {voice && <Voice key={voice.state.self} state={voice.state} listen={voice.listen} />}
+      {session?.state.voiceAvailable && <Voice key={session.state.self} state={session.state} listen={session.listen} />}
     </footer>
     </>}
   </main>
