@@ -1,4 +1,11 @@
 {
+  "reactions": "リアクション",
+  "wave": "手を振る",
+  "clap": "拍手",
+  "like": "いいね",
+  "heart": "ハート",
+  "laugh": "笑顔",
+  "surprise": "びっくり",
   "talkingWith": "通話中の相手",
   "roomPeople": "このルームの参加者",
   "myStatus": "自分の状態",

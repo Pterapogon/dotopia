@@ -51,3 +51,9 @@ test('通話相手は同室の自分以外の参加者に限る', () => {
   for (const peers of [[1], [3], [2, 2], '2']) assert.equal(parse(peers), null)
   assert.equal(parse([2], false), null)
 })
+
+test('定義されたリアクションだけを表示する', () => {
+  const parse = (reaction: string) => parseSnapshot(JSON.stringify({ self: 1, players: [{ ...me, reaction }] }))
+  assert.ok(parse('clap'))
+  assert.equal(parse('other'), null)
+})

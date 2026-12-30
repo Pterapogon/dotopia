@@ -1,3 +1,4 @@
+import { Badges, Signals } from './Signals'
 import { Roster } from './Roster'
 import { Guest } from "./Guest"
 import { useEffect, useState, useRef } from 'react'
@@ -121,9 +122,13 @@ function App() {
     {user === undefined ? <section>{!error && t('checking')}</section> :
       !user ? <SignIn login={setUser} /> : <>
     <section>
-      <div key={place?.id} ref={room} className="office" role="img" aria-label={place?.name ?? t('room')} />
+      <div className="map-frame">
+        <div key={place?.id} ref={room} className="office" role="img" aria-label={place?.name ?? t('room')} />
+        {session && <Badges state={session.state} />}
+      </div>
     </section>
     <footer><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd>{t('move')}
+      {session && <Signals {...session} />}
       {session?.state.voiceAvailable && <Voice key={session.state.self} state={session.state} listen={session.listen} />}
     </footer>
     </>}

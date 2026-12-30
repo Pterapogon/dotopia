@@ -1,13 +1,15 @@
 import type { Cell, directions } from './movement'
 
+export const reactions = ['wave', 'clap', 'like', 'heart', 'laugh', 'surprise'] as const
+export type Reaction = typeof reactions[number]
 export const statuses = ['available', 'away', 'focus'] as const
 export type Availability = typeof statuses[number]
 export type Player = Cell & {
-  id: number, displayName?: string, guest?: boolean, availability?: Availability, talkingWith?: number[]
+  reaction?: Reaction, id: number, displayName?: string, guest?: boolean, availability?: Availability, talkingWith?: number[]
 }
 export type Grant = { room: string, token: string }
 export type PrivateCall = { id: number, host: number, joined: number[], pending: number[] }
-export type VoiceAction = boolean | { presence: { availability: Availability } | { connectedRoom: string } } | { action: 'invite', targets: number[] } | { action: 'accept' | 'leave', id: number }
+export type VoiceAction = boolean | { presence: { reaction: Reaction } | { availability: Availability } | { connectedRoom: string } } | { action: 'invite', targets: number[] } | { action: 'accept' | 'leave', id: number }
 export type SendVoice = (action: VoiceAction) => void
 export type Snapshot = {
   listening?: boolean, private?: PrivateCall, privateFailed?: boolean
@@ -28,6 +30,7 @@ export function parseSnapshot(raw: string): Snapshot | null {
       if (p.availability !== undefined && !statuses.includes(p.availability)) return null
       if (p.displayName !== undefined && (typeof p.displayName !== 'string' || [...p.displayName].length > 60)) return null
       if (p.guest !== undefined && typeof p.guest !== 'boolean') return null
+      if (p.reaction !== undefined && !reactions.includes(p.reaction)) return null
       ids.add(p.id)
     }
     for (const p of state.players) {
