@@ -18,7 +18,7 @@ func (m *memory) Create(_ context.Context, email string, h []byte) (User, error)
 	if m.u.ID != 0 {
 		return User{}, ErrConflict
 	}
-	m.u = User{1, email}
+	m.u = User{ID: 1, Email: email}
 	m.hash = h
 	return m.u, nil
 }

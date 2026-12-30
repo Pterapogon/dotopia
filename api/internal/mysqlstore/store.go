@@ -36,6 +36,10 @@ func Open(ctx context.Context, password string) (*Store, error) {
    password_hash VARBINARY(100),
    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
   ) DEFAULT CHARSET=utf8mb4`,
+		`CREATE TABLE IF NOT EXISTS profiles (
+ user_id BIGINT PRIMARY KEY, display_name VARCHAR(60) NOT NULL,
+ FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+ ) DEFAULT CHARSET=utf8mb4`,
 		`CREATE TABLE IF NOT EXISTS google_identities (
    subject VARBINARY(255) PRIMARY KEY,
    user_id BIGINT NOT NULL UNIQUE,
@@ -97,8 +101,8 @@ func (s *Store) Start(ctx context.Context, id int64, digest [32]byte, expires ti
 
 func (s *Store) Current(ctx context.Context, digest [32]byte, now time.Time) (account.User, error) {
 	var u account.User
-	err := s.db.QueryRowContext(ctx, `SELECT u.id,u.email FROM users u JOIN sessions s ON u.id=s.user_id
- WHERE s.digest=? AND s.expires_at>?`, digest[:], now).Scan(&u.ID, &u.Email)
+	err := s.db.QueryRowContext(ctx, `SELECT u.id,u.email,COALESCE(p.display_name,'') FROM users u JOIN sessions s ON u.id=s.user_id LEFT JOIN profiles p ON u.id=p.user_id
+ WHERE s.digest=? AND s.expires_at>?`, digest[:], now).Scan(&u.ID, &u.Email, &u.DisplayName)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = account.ErrDenied
 	}
@@ -107,5 +111,11 @@ func (s *Store) Current(ctx context.Context, digest [32]byte, now time.Time) (ac
 
 func (s *Store) Revoke(ctx context.Context, digest [32]byte) error {
 	_, err := s.db.ExecContext(ctx, "DELETE FROM sessions WHERE digest=?", digest[:])
+	return err
+}
+
+func (s *Store) SaveDisplayName(ctx context.Context, user int64, name string) error {
+	_, err := s.db.ExecContext(ctx, `INSERT INTO profiles(user_id,display_name) VALUES(?,?)
+ ON DUPLICATE KEY UPDATE display_name=?`, user, name, name)
 	return err
 }

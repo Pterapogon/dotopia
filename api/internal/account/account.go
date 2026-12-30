@@ -9,8 +9,9 @@ import (
 )
 
 type User struct {
-	ID    int64  `json:"id"`
-	Email string `json:"email"`
+	DisplayName string `json:"displayName,omitempty"`
+	ID          int64  `json:"id"`
+	Email       string `json:"email"`
 }
 
 var ErrInvalid = errors.New("invalid email or password format")

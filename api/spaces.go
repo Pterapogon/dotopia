@@ -24,6 +24,7 @@ func pathID(r *http.Request, name string) (int64, error) {
 }
 
 type catalog interface {
+	SaveDisplayName(context.Context, int64, string) error
 	Visit(context.Context, string, int64) (space.Visit, error)
 	Apply(context.Context, string, string, string) error
 	Pending(context.Context, int64) ([]space.Request, error)
@@ -84,6 +85,7 @@ func spaceFailure(w http.ResponseWriter, err error) {
 }
 
 func (s spaces) endpoints(mux *http.ServeMux) {
+	mux.HandleFunc("POST /api/profile", s.profile)
 	mux.HandleFunc("POST /api/invitations", s.invite)
 	mux.HandleFunc("POST /api/guest/apply", s.apply)
 	mux.HandleFunc("GET /api/guest/visit", s.visit)

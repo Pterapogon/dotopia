@@ -105,7 +105,7 @@ func TestInvitations(t *testing.T) {
 			t.Fatal(err)
 		}
 		v, err := s.Visit(ctx, guest, 0)
-		if err != nil || len(v.Rooms) != tc.count || !v.Allows(scope.Room) {
+		if err != nil || v.DisplayName != "訪問者" || len(v.Rooms) != tc.count || !v.Allows(scope.Room) {
 			t.Fatal(v, err)
 		}
 		if tc.count == 1 {
