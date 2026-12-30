@@ -13,11 +13,15 @@ import (
 )
 
 type participant struct {
+	Identity
+	Availability string `json:"availability"`
+	TalkingWith  []int  `json:"talkingWith,omitempty"`
 	floor.Cell
 	ID int `json:"id"`
 }
 
 type session struct {
+	connectedRoom string
 	privateFailed bool
 	listening     bool
 	group         []int
@@ -29,7 +33,7 @@ type session struct {
 
 type office struct {
 	calls   conversation.Registry
-	verify  func(*http.Request) error
+	verify  verifyPlayer
 	voice   issuer
 	plan    floor.Plan
 	mu      sync.Mutex
@@ -52,7 +56,8 @@ func (o *office) notify() {
 	}
 }
 
-func (o *office) join() *session {
+func (o *office) join() *session { return o.joinAs(Identity{}) }
+func (o *office) joinAs(identity Identity) *session {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.nextID++
@@ -60,7 +65,7 @@ func (o *office) join() *session {
 	for _, member := range o.members {
 		occupied[member.player.Cell] = true
 	}
-	s := &session{player: participant{ID: o.nextID, Cell: o.plan.Spawn(occupied)}, changed: make(chan struct{}, 1)}
+	s := &session{player: participant{Identity: identity, Availability: "available", ID: o.nextID, Cell: o.plan.Spawn(occupied)}, changed: make(chan struct{}, 1)}
 	o.members[o.nextID] = s
 	o.notify()
 	return s
@@ -91,9 +96,7 @@ func (o *office) state(id int) snapshot {
 	defer o.mu.Unlock()
 	s := o.members[id]
 	state := snapshot{Private: o.calls.ViewFor(id), PrivateFailed: s.privateFailed, Listening: s.listening, Self: id, VoiceAvailable: o.voice.enabled(), Grant: o.members[id].grant}
-	for _, s := range o.members {
-		state.Players = append(state.Players, s.player)
-	}
+	state.Players = o.visiblePlayers(s)
 	return state
 }
 
@@ -102,7 +105,8 @@ func (o *office) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid origin", http.StatusForbidden)
 		return
 	}
-	if err := o.verify(r); err != nil {
+	identity, err := o.verify(r)
+	if err != nil {
 		spaceFailure(w, err)
 		return
 	}
@@ -112,7 +116,7 @@ func (o *office) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	defer conn.CloseNow()
 	conn.SetReadLimit(4096)
-	s := o.join()
+	s := o.joinAs(identity)
 	id := s.player.ID
 	defer o.leave(id)
 	ctx, cancelRead := context.WithCancel(r.Context())
@@ -121,12 +125,17 @@ func (o *office) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		defer cancelRead()
 		for {
 			var input struct {
+				Presence  *presenceUpdate `json:"presence,omitempty"`
 				Private   *privateCommand `json:"private,omitempty"`
 				Listening *bool           `json:"listening,omitempty"`
 				Direction string          `json:"direction"`
 			}
 			if wsjson.Read(ctx, conn, &input) != nil {
 				return
+			}
+			if input.Presence != nil {
+				o.updatePresence(id, *input.Presence)
+				continue
 			}
 			if input.Private != nil {
 				o.privateAction(id, *input.Private)
@@ -154,9 +163,11 @@ func (o *office) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			err = wsjson.Write(write, conn, o.state(id))
 			cancel()
 		case <-check.C:
-			if o.verify(r) != nil {
+			latest, checkErr := o.verify(r)
+			if checkErr != nil {
 				return
 			}
+			o.refreshIdentity(id, latest)
 		case <-heartbeat.C:
 			ping, cancel := context.WithTimeout(ctx, 5*time.Second)
 			err = conn.Ping(ping)

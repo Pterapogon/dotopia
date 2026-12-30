@@ -1,0 +1,77 @@
+package main
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+)
+
+func playerFor(t *testing.T, o *office, viewer, subject int) participant {
+	t.Helper()
+	for _, p := range o.state(viewer).Players {
+		if p.ID == subject {
+			return p
+		}
+	}
+	t.Fatal("missing participant")
+	return participant{}
+}
+func TestOwnAvailability(t *testing.T) {
+	o := newOffice(testPlan())
+	o.joinAs(Identity{DisplayName: "星"})
+	o.joinAs(Identity{DisplayName: "来客", Guest: true})
+	for _, status := range []string{"away", "focus", "available"} {
+		o.updatePresence(1, presenceUpdate{Availability: status})
+		o.updatePresence(1, presenceUpdate{Availability: "onCall"})
+		if p := playerFor(t, o, 2, 1); p.Availability != status || p.DisplayName != "星" || p.Guest {
+			t.Fatal(p)
+		}
+		if p := playerFor(t, o, 1, 2); p.Availability != "available" || !p.Guest {
+			t.Fatal(p)
+		}
+	}
+}
+
+func TestPrivatePresenceHidden(t *testing.T) {
+	o := privateOffice()
+	o.privateAction(1, privateCommand{Action: "invite", Targets: []int{2, 3}})
+	o.privateAction(2, privateCommand{Action: "accept", ID: o.state(2).Private.ID})
+	room := o.state(1).Grant.Room
+	for _, id := range []int{1, 2, 4} {
+		o.updatePresence(id, presenceUpdate{ConnectedRoom: &room})
+	}
+	if len(playerFor(t, o, 1, 2).TalkingWith) != 1 || o.members[4].connectedRoom != "" {
+		t.Fatal("connection report")
+	}
+	for _, viewer := range []int{3, 4, 5} {
+		if len(playerFor(t, o, viewer, 1).TalkingWith) != 0 {
+			t.Fatal("private activity exposed")
+		}
+		if viewer != 3 {
+			data, _ := json.Marshal(o.state(viewer))
+			if strings.Contains(string(data), room) || strings.Contains(string(data), "talkingWith") {
+				t.Fatal("private metadata exposed")
+			}
+		}
+	}
+}
+
+func TestProximityPresence(t *testing.T) {
+	o := privateOffice()
+	o.refreshIdentity(5, Identity{Guest: true})
+	o.optIn(1, true)
+	o.optIn(2, true)
+	room := o.state(1).Grant.Room
+	o.updatePresence(1, presenceUpdate{ConnectedRoom: &room})
+	if len(playerFor(t, o, 4, 1).TalkingWith) != 0 {
+		t.Fatal("waiting")
+	}
+	o.updatePresence(2, presenceUpdate{ConnectedRoom: &room})
+	if len(playerFor(t, o, 4, 1).TalkingWith) != 1 || len(playerFor(t, o, 5, 1).TalkingWith) != 0 {
+		t.Fatal("audience")
+	}
+	o.optIn(2, false)
+	if len(playerFor(t, o, 4, 1).TalkingWith) != 0 {
+		t.Fatal("old connection")
+	}
+}

@@ -14,7 +14,7 @@ import (
 	"golang.org/x/oauth2"
 )
 
-func routes(plan floor.Plan, verify func(*http.Request) error) *http.ServeMux {
+func routes(plan floor.Plan, verify verifyPlayer) *http.ServeMux {
 	mux := http.NewServeMux()
 	room := newOffice(plan)
 	room.verify = verify
