@@ -125,3 +125,15 @@ footer { flex-wrap: wrap; row-gap: 12px }
 .signals [aria-pressed=true], .raised { background: #ffda80; color: #261a39 }
 .signals [aria-pressed=true]:hover { background: #ffe7ae }
 .raised { margin-right: 8px; font-size: 12px; padding: 3px 7px; border-radius: 6px }
+.peer-controls { display: flex; gap: 12px; align-items: center; flex-shrink: 0 }
+.peer-controls button { margin: 0; padding: 7px 10px; white-space: nowrap }
+header > .notices {
+  position: fixed; top: 84px; right: 3vw; z-index: 3;
+  width: min(340px, 85vw); max-height: 70vh; overflow-y: auto;
+}
+.notice-card {
+  display: grid; gap: 10px; padding: 16px; margin-bottom: 8px; overflow-wrap: anywhere;
+  background: #251e44; border: 2px solid #9686dc; border-radius: 14px;
+}
+.notice-card strong { color: #ffda80 }
+.notice-card .peer-controls button:first-child { background: #83f3cb; color: #18152e }

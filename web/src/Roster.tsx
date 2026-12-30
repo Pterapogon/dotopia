@@ -23,11 +23,13 @@ export function Roster({ state, listen }: { state: Snapshot, listen: SendVoice }
       <span aria-live="polite">{t('present', { count: state.players.length })}</span>
       <span aria-hidden="true">▾</span>
     </button>
+    {!open && <Notices state={state} listen={listen} />}
     <dialog ref={dialog} className="spaces roster" aria-label={t('roomPeople')} onClose={() => setOpen(false)}>
       {open && <>
         <div className="row"><strong>{t('roomPeople')}</strong>
           <button onClick={() => dialog.current?.close()}>{t('close')}</button>
         </div>
+        <Notices state={state} listen={listen} />
         {!me.guest && <Profile initial={me.displayName ?? ''} />}
         <div className="rooms" role="group" aria-label={t('myStatus')}>
           {statuses.map(status => <button key={status}
@@ -36,13 +38,18 @@ export function Roster({ state, listen }: { state: Snapshot, listen: SendVoice }
             {t(status)}
           </button>)}
         </div>
+        {state.receipt && <p role="status">{t(state.receipt.status === 'sent' ? 'knockSent' : 'knockUnavailable', { id: state.receipt.target })}</p>}
         <ul>{players.map(p => <li key={p.id}>
           <div>{p.hand && <strong className="raised">{t('handRaised')}</strong>}<PlayerName player={p} /> {p.id === state.self && <small>{t('yourself')}</small>}
             {p.talkingWith?.length ? <div className="talking">
               {t('talkingWith')} {p.talkingWith.map(id => '#' + id).join(' · ')}
             </div> : null}
           </div>
+          <div className="peer-controls">
           <span className={'activity ' + (p.availability ?? 'available')}>{t(p.availability ?? 'available')}</span>
+          {p.id !== state.self && <button disabled={!!state.receipt} aria-label={t('knockTarget', { id: p.id })}
+            onClick={() => listen({ knock: { action: 'send', target: p.id } })}>{t('knock')}</button>}
+          </div>
         </li>)}</ul>
       </>}
     </dialog>
@@ -74,4 +81,25 @@ function Profile({ initial }: { initial: string }) {
     </div>
     <p role="status">{t(result || 'nameScope')}</p>
   </form>
+}
+
+function Notices({ state, listen }: { state: Snapshot, listen: SendVoice }) {
+  const t = i18next.t.bind(i18next)
+  return <div className="notices" aria-live="polite">
+    {state.knocks?.map(k => {
+      const sender = state.players.find(p => p.id === k.from)!
+      return <div key={k.id} className="notice-card">
+        <strong>{t(k.confirmed ? 'knockReply' : 'knockIncoming')}</strong>
+        <PlayerName player={sender} />
+        <div className="peer-controls">
+          {!k.confirmed && <button onClick={() => listen({ knock: { action: 'confirm', id: k.id } })}>
+            {t('knockConfirm')}
+          </button>}
+          <button onClick={() => listen({ knock: { action: 'dismiss', id: k.id } })}>
+            {t(k.confirmed ? 'dismissReply' : 'dismissKnock')}
+          </button>
+        </div>
+      </div>
+    })}
+  </div>
 }

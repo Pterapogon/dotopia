@@ -9,9 +9,12 @@ export type Player = Cell & {
 }
 export type Grant = { room: string, token: string }
 export type PrivateCall = { id: number, host: number, joined: number[], pending: number[] }
-export type VoiceAction = boolean | { presence: { raise: boolean } | { reaction: Reaction } | { availability: Availability } | { connectedRoom: string } } | { action: 'invite', targets: number[] } | { action: 'accept' | 'leave', id: number }
+type Knock = { action: 'send', target: number } | { action: 'confirm' | 'dismiss', id: number }
+export type VoiceAction = boolean | { knock: Knock } | { presence: { raise: boolean } | { reaction: Reaction } | { availability: Availability } | { connectedRoom: string } } | { action: 'invite', targets: number[] } | { action: 'accept' | 'leave', id: number }
 export type SendVoice = (action: VoiceAction) => void
 export type Snapshot = {
+  knocks?: { id: number, from: number, confirmed?: boolean }[]
+  receipt?: { id: number, target: number, status: 'sent' | 'unavailable' }
   listening?: boolean, private?: PrivateCall, privateFailed?: boolean
   self: number, players: Player[], voiceAvailable?: boolean, grant?: Grant
 }
@@ -40,6 +43,18 @@ export function parseSnapshot(raw: string): Snapshot | null {
       if (!state.voiceAvailable || !Array.isArray(peers) || new Set(peers).size !== peers.length ||
           peers.some(id => !ids.has(id) || id === p.id)) return null
     }
+    if (state.knocks !== undefined) {
+      if (!Array.isArray(state.knocks)) return null
+      const seen = new Set<number>()
+      for (const k of state.knocks) {
+        if (!Number.isSafeInteger(k.id) || k.id < 1 || seen.has(k.id) ||
+            !ids.has(k.from) || k.from === state.self ||
+            (k.confirmed !== undefined && typeof k.confirmed !== 'boolean')) return null
+        seen.add(k.id)
+      }
+    }
+    if (state.receipt && (!['sent', 'unavailable'].includes(state.receipt.status) ||
+        !Number.isSafeInteger(state.receipt.target))) return null
     const call = state.private
     if (call) {
       if (!state.voiceAvailable || state.listening || !Number.isSafeInteger(call.id) || call.id < 1 ||
@@ -81,7 +96,7 @@ export function connectOffice(update: (state: Snapshot | null) => void, roomId =
     listen(action: VoiceAction) {
       if (socket.readyState !== WebSocket.OPEN) return
       const message = typeof action === 'boolean' ? { listening: action } :
-        'presence' in action ? action : { private: action }
+        'presence' in action || 'knock' in action ? action : { private: action }
       socket.send(JSON.stringify(message))
     },
     move(direction: keyof typeof directions) {
