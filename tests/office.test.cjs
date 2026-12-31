@@ -20,7 +20,7 @@ async function voiceBrowser(t) {
   async function join(checkLogin = false, proximity = true) {
     const context = await browser.newContext()
     const page = await context.newPage()
-    // Inspect only aggregate audio counters. Never record tokens or raw audio.
+    // Inspect only media state and counters. Never record tokens or raw media.
     await page.addInitScript(() => {
       const connections = new Set()
       window.RTCPeerConnection = class extends RTCPeerConnection {
@@ -28,6 +28,17 @@ async function voiceBrowser(t) {
           super(...args)
           connections.add(this)
         }
+      }
+      window.cameraActive = () => [...connections].some(pc =>
+        pc.connectionState !== 'closed' && pc.getSenders().some(({ track }) =>
+          track?.kind === 'video' && track.readyState === 'live' && track.enabled))
+      window.receivingVideo = async () => {
+        for (const connection of connections) {
+          for (const stats of (await connection.getStats()).values()) {
+            if (stats.type === 'inbound-rtp' && stats.kind === 'video' && stats.bytesReceived > 0) return true
+          }
+        }
+        return false
       }
       window.micActive = () => [...connections].some(pc =>
         pc.connectionState !== 'closed' && pc.getSenders().some(({ track }) =>
@@ -132,7 +143,7 @@ test('Google ログインの表示と認証失敗後の復帰', async t => {
   await page.getByRole('button', { name: 'ログイン', exact: true }).waitFor()
 })
 
-test('同じルームの近接通話に限定通話の音声が届かない', { timeout: 120000 }, async t => {
+test('同じルームの近接通話に限定通話の音声と映像が届かない', { timeout: 120000 }, async t => {
   const { join, button } = await voiceBrowser(t)
   const host = await join(false, false)
   const invited = await join(false, false)
@@ -150,6 +161,10 @@ test('同じルームの近接通話に限定通話の音声が届かない', { 
   await button(invited, '参加する').click()
   for (const page of [host, invited]) await button(page, 'ミュート解除').waitFor()
 
+  for (const page of [host, invited]) {
+    await button(page, 'カメラをオン').waitFor()
+    assert.equal(await page.locator('video').count(), 0)
+  }
   const c = await join()
   const d = await join()
   await host.getByText('4人が在室中').waitFor()
@@ -166,13 +181,43 @@ test('同じルームの近接通話に限定通話の音声が届かない', { 
   }
   await button(host, 'ミュート解除').click()
   await invited.waitForFunction(() => window.receivingAudio())
+  // Refusing the camera must leave the ongoing audio call intact.
+  await invited.evaluate(() => {
+    const devices = navigator.mediaDevices
+    const capture = devices.getUserMedia.bind(devices)
+    devices.getUserMedia = options => options.video
+      ? Promise.reject(new DOMException('denied', 'NotAllowedError')) : capture(options)
+  })
+  await button(invited, 'カメラをオン').click()
+  await invited.getByText(/カメラを開始できません/).waitFor()
+  assert.equal(await invited.evaluate(() => window.cameraActive()), false)
+  await button(invited, 'ミュート解除').waitFor()
+  const startCamera = async () => {
+    await button(host, 'カメラをオン').click()
+    await host.waitForFunction(() => window.cameraActive())
+    for (const page of [host, invited]) {
+      await page.waitForFunction(() => document.querySelector('video')?.videoWidth > 0)
+    }
+  }
+  await startCamera()
+  await invited.waitForFunction(() => window.receivingVideo())
+  await button(host, 'カメラをオフ').click()
+  await host.waitForFunction(() => !window.cameraActive())
+  for (const page of [host, invited]) await page.locator('video').waitFor({ state: 'detached' })
+  assert.equal(await host.evaluate(() => window.micActive()), true)
+  await startCamera()
   // Both outsiders have working WebRTC connections, with their own mics muted.
   for (const page of [c, d]) {
     assert.equal(await page.evaluate(() => window.receivingAudio()), false)
     assert.equal(await page.locator('audio').count(), 0)
+    assert.equal(await page.locator('video').count(), 0)
+    assert.equal(await button(page, 'カメラをオン').count(), 0)
+    assert.equal(await page.evaluate(() => window.receivingVideo()), false)
   }
   await button(host, '全員の通話を終了').click()
   await host.waitForFunction(() => !window.micActive())
+  await host.waitForFunction(() => !window.cameraActive())
+  for (const page of [host, invited]) await page.locator('video').waitFor({ state: 'detached' })
   await button(invited, '限定通話').waitFor()
   await button(c, 'ミュート解除').click()
   await d.waitForFunction(() => window.receivingAudio())

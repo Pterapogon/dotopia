@@ -1,8 +1,10 @@
 import { PlayerName } from './Roster'
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import type { Room } from 'livekit-client'
 import i18next from 'i18next'
 import type { SendVoice, Snapshot } from './presence'
+
+const Camera = lazy(() => import('./Camera').then(module => ({ default: module.Camera })))
 
 const numbers = (ids: number[]) => ids.map(id => '#' + id).join(' · ')
 
@@ -10,7 +12,7 @@ export function Voice({ state, listen }: { state: Snapshot, listen: SendVoice })
   const t = i18next.t.bind(i18next)
   const { self, grant, listening, private: call } = state
   const incoming = call?.pending.includes(self)
-  const audio = grant && <Call key={grant.room} token={grant.token} roomId={grant.room} listen={listen} />
+  const audio = grant && <Call camera={!!call} key={grant.room} token={grant.token} roomId={grant.room} listen={listen} />
   if (call) return <div className="voice private">
     <div role="status">
       <strong>{incoming ? t('privateIncoming', { host: call.host }) : t('privateTitle')}</strong>
@@ -60,7 +62,7 @@ function Invite({ state, listen }: { state: Snapshot, listen: SendVoice }) {
   </>
 }
 
-function Call({ token, roomId, listen }: { token: string, roomId: string, listen: SendVoice }) {
+function Call({ token, roomId, listen, camera }: { camera: boolean, token: string, roomId: string, listen: SendVoice }) {
   const current = useRef<Room | null>(null)
   const [status, setStatus] = useState<'joining' | 'joined' | 'failed'>('joining')
   const [muted, setMuted] = useState(true)
@@ -83,6 +85,7 @@ function Call({ token, roomId, listen }: { token: string, roomId: string, listen
         document.body.append(element)
       })
       room.on(RoomEvent.TrackUnsubscribed, track => {
+        if (track.kind !== Track.Kind.Audio) return
         for (const element of track.detach()) {
           audio.delete(element)
           element.remove()
@@ -142,6 +145,8 @@ function Call({ token, roomId, listen }: { token: string, roomId: string, listen
 
   return <>
     <span role="status">{i18next.t(micError && status === 'joined' ? 'micError' : status)}</span>
+    {camera && status === 'joined' && current.current &&
+      <Suspense fallback={null}><Camera room={current.current} /></Suspense>}
     {blocked && status === 'joined' && <button onClick={() => void current.current?.startAudio().catch(() => setBlocked(true))}>{i18next.t('play')}</button>}
     {status === 'joined' && <button disabled={busy} onClick={toggleMic}>
       {i18next.t(muted ? 'unmute' : 'mute')}

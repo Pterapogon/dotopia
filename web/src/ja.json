@@ -1,4 +1,7 @@
 {
+  "cameraOn": "カメラをオン",
+  "cameraOff": "カメラをオフ",
+  "cameraError": "カメラを開始できません。機器とブラウザの許可を確認してください。",
   "groupChat": "グループ",
   "groupName": "グループ名",
   "groupCreate": "グループを作成",
