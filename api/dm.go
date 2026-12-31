@@ -19,12 +19,16 @@ type messageStore interface {
 }
 
 type messages struct {
+	groups  groupStore
 	updates *inboxUpdates
 	store   messageStore
 	current func(*http.Request) (account.User, error)
 }
 
 func (m messages) endpoints(mux *http.ServeMux) {
+	if m.groups != nil {
+		m.groupEndpoints(mux)
+	}
 	if m.updates != nil {
 		mux.HandleFunc("GET /api/dm/socket", m.socket)
 	}
