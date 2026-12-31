@@ -1,4 +1,10 @@
 {
+  "screenOn": "画面を共有",
+  "screenOff": "共有を停止",
+  "screenExpand": "全画面表示",
+  "screenError": "画面共有を開始できませんでした。共有する画面を選び直してください。",
+  "screenMine": "自分の共有画面",
+  "screenPeer": "#{{id}} の共有画面",
   "cameraOn": "カメラをオン",
   "cameraOff": "カメラをオフ",
   "cameraError": "カメラを開始できません。機器とブラウザの許可を確認してください。",
