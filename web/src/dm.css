@@ -22,3 +22,7 @@
 .dm-log .mine { margin-left: auto }
 .dm-log .mine div { background: #b1f5e1; color: #192643 }
 .dm p[role=alert] { color: #ffbdbd }
+.group-people { padding: 12px; border: 1px solid #65598f; border-radius: 12px; margin-bottom: 12px }
+.group-people summary { cursor: pointer; font-weight: bold; color: #83f3cb }
+.group-people button { white-space: nowrap }
+@media (max-width: 1150px) { header { flex-wrap: wrap; gap: 8px; padding-block: 8px } }
