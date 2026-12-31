@@ -58,6 +58,20 @@ func (m messages) file(w http.ResponseWriter, r *http.Request) {
 		spaceFailure(w, err)
 		return
 	}
+	if r.Method == http.MethodDelete {
+		if r.Header.Get("Origin") != origin {
+			w.WriteHeader(403)
+			return
+		}
+		peers, err := m.groups.RemoveFile(r.Context(), u.ID, id, seq)
+		if err != nil {
+			spaceFailure(w, err)
+			return
+		}
+		m.updates.notify(peers...)
+		w.WriteHeader(204)
+		return
+	}
 	name, data, err := m.groups.GroupFile(r.Context(), u.ID, id, seq)
 	if err != nil {
 		spaceFailure(w, err)

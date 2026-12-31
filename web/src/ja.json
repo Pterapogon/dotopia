@@ -1,4 +1,6 @@
 {
+  "removeFile": "共有を取り消す", "removedFile": "ファイルの共有が取り消されました",
+  "removeConfirm": "「{{name}}」を削除しますか？ 保存済みのコピーは削除されません。",
   "fileTitle": "ファイルを共有", "fileSelect": "ファイルを選択", "fileSend": "ファイルを送信", "fileSave": "保存",
   "fileHint": "TXT・PNG・JPEG・PDF（1 MiBまで）。機密情報は送らないでください。",
   "fileInvalid": "ファイル形式とサイズを確認してください。空のファイルは送信できません。",

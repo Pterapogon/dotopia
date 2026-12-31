@@ -180,3 +180,38 @@ func TestGroupFileMembership(t *testing.T) {
 	change(true)
 	denied(u[2], 2)
 }
+
+func TestRemoveGroupFile(t *testing.T) {
+	ctx := t.Context()
+	s, office, u := groupFixture(t)
+	id, err := s.CreateGroup(ctx, u[1], office, "資料")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.ChangeGroup(ctx, u[1], id, u[2], true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.ShareFile(ctx, u[2], id, "案.txt", []byte("abc")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.PostGroup(ctx, u[2], id, "続き"); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		actor, seq int64
+		want       error
+	}{
+		{u[1], 1, space.ErrDenied}, {u[2], 2, space.ErrDenied}, {u[2], 1, nil}, {u[2], 1, space.ErrDenied},
+	} {
+		if _, err := s.RemoveFile(ctx, tc.actor, id, tc.seq); err != tc.want {
+			t.Fatal("removal", err)
+		}
+	}
+	if _, _, err = s.GroupFile(ctx, u[1], id, 1); err != space.ErrDenied {
+		t.Fatal("still downloadable")
+	}
+	page, err := s.GroupHistory(ctx, u[1], id, 0)
+	if err != nil || len(page.Messages) != 2 || !page.Messages[0].FileRemoved || page.Messages[0].Body != "" || page.Messages[1].Body != "続き" {
+		t.Fatal("history changed", err)
+	}
+}

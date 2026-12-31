@@ -11,6 +11,7 @@ import (
 )
 
 type groupStore interface {
+	RemoveFile(context.Context, int64, int64, int64) ([]int64, error)
 	ShareFile(context.Context, int64, int64, string, []byte) ([]int64, error)
 	GroupFile(context.Context, int64, int64, int64) (string, []byte, error)
 	CreateGroup(context.Context, int64, int64, string) (int64, error)
@@ -23,6 +24,7 @@ type groupStore interface {
 
 func (m messages) groupEndpoints(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/groups/{group}/files", m.file)
+	mux.HandleFunc("DELETE /api/groups/{group}/files/{seq}", m.file)
 	mux.HandleFunc("GET /api/groups/{group}/files/{seq}", m.file)
 	mux.HandleFunc("GET /api/groups", m.groupList)
 	mux.HandleFunc("POST /api/groups", m.groupList)

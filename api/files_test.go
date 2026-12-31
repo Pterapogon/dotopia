@@ -30,6 +30,7 @@ func TestFileAPI(t *testing.T) {
 		method, path, src, body string
 		code                    int
 	}{
+		{"DELETE", "/5", "", "", 403}, {"DELETE", "/6", origin, "", 404}, {"DELETE", "/5", origin, "", 204},
 		{"POST", "", "", "abc", 403}, {"POST", "", origin, strings.Repeat("x", group.FileLimit+1), 413},
 		{"POST", "", origin, "abc", 204}, {"GET", "/6", "", "", 404}, {"GET", "/5", "", "", 200},
 	} {
@@ -46,4 +47,11 @@ func TestFileAPI(t *testing.T) {
 			t.Fatal("download headers")
 		}
 	}
+}
+
+func (groupFixture) RemoveFile(_ context.Context, actor, id, seq int64) ([]int64, error) {
+	if actor != 1 || id != 7 || seq != 5 {
+		return nil, space.ErrDenied
+	}
+	return []int64{1}, nil
 }
