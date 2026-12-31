@@ -1,3 +1,4 @@
+import { FileSender, FileDownload } from './Attachment'
 import { GroupList, Participants } from './GroupList'
 import { useEffect, useRef, useState } from 'react'
 import i18next from 'i18next'
@@ -218,9 +219,10 @@ function Conversation({ self, path, peer, group, office, revision, refresh, back
           <small>{m.sender === self ? t('yourself') : <>
             {names?.get(m.sender) && <><bdi>{names.get(m.sender)}</bdi>{' '}</>}#{m.sender}
           </>}　{new Date(m.sent).toLocaleString('ja-JP')}</small>
-          <div dir="auto">{m.body}</div>
+          {group && m.fileBytes ? <FileDownload self={self} path={path} message={m} /> : <div dir="auto">{m.body}</div>}
         </article>)}
       </div>
+      {group && <FileSender self={self} path={path} refresh={refresh} />}
       <form onSubmit={e => { e.preventDefault(); void send() }}>
         <textarea aria-label={t('dmBody')} placeholder={t('dmBody')} value={body} readOnly={busy}
           onChange={e => setBody(e.target.value)} rows={3} />
