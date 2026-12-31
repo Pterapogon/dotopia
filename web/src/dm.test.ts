@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { combine, mergePage, validPeer } from './dm.ts'
+import { combine, mergePage, senderNames, validPeer } from './dm.ts'
 
 test('DMの履歴と再接続後の新着を重複なく並べる', () => {
   const msg = (id: number) => ({ id, sender: 1, body: '星', sent: 10 })
@@ -18,4 +18,13 @@ test('再参加後のグループ履歴には以前のキャッシュを混ぜ�
   const page = { ...old, joined: 2, messages: [message], more: false }
   assert.deepEqual(mergePage(old, page), page)
   assert.deepEqual(mergePage(old, { ...page, joined: 1 }), old)
+})
+
+test('投稿者名はDMの相手かグループの現在の参加者だけに紐付ける', () => {
+  const page = { name: '月', messages: [], more: false }
+  assert.equal(senderNames(page, 3).get(3), '月')
+  const members = [{ id: 1, name: '星' }, { id: 2, name: '星' }]
+  const names = senderNames({ ...page, members })
+  assert.deepEqual([...names], [[1, '星'], [2, '星']])
+  assert.equal(senderNames({ ...page, members: members.slice(1) }).get(1), undefined)
 })

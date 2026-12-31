@@ -1,7 +1,7 @@
 import { GroupList, Participants } from './GroupList'
 import { useEffect, useRef, useState } from 'react'
 import i18next from 'i18next'
-import { combine, mergePage, type Group, request, validPeer, type Page, type Pair, type Thread } from './dm'
+import { combine, mergePage, senderNames, type Group, request, validPeer, type Page, type Pair, type Thread } from './dm'
 import type { Place } from './Spaces'
 import './dm.css'
 
@@ -150,6 +150,7 @@ function Conversation({ self, path, peer, group, office, revision, refresh, back
   const [error, setError] = useState('')
   const list = useRef<HTMLDivElement>(null)
   const readThrough = useRef(0)
+  const names = page && senderNames(page, peer)
   const latest = page?.messages.at(-1)?.id
 
   useEffect(() => {
@@ -214,7 +215,9 @@ function Conversation({ self, path, peer, group, office, revision, refresh, back
         {page.more && <button disabled={busy} onClick={older}>{t('dmOlder')}</button>}
         {!page.messages.length && <p>{t(group ? 'groupFirst' : 'dmFirst')}</p>}
         {page.messages.map(m => <article key={m.id} className={m.sender === self ? 'mine' : ''}>
-          <small>{m.sender === self ? t('yourself') : '#' + m.sender}　{new Date(m.sent).toLocaleString('ja-JP')}</small>
+          <small>{m.sender === self ? t('yourself') : <>
+            {names?.get(m.sender) && <><bdi>{names.get(m.sender)}</bdi>{' '}</>}#{m.sender}
+          </>}　{new Date(m.sent).toLocaleString('ja-JP')}</small>
           <div dir="auto">{m.body}</div>
         </article>)}
       </div>
