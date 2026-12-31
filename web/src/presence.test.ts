@@ -72,3 +72,14 @@ test('同室の相手からのノックだけを受け付ける', () => {
     assert.equal(parse(notices), null)
   }
 })
+
+test('参加者以外の描画や範囲外の座標を拒否する', () => {
+  const state = { self: 1, players: [me, other], voiceAvailable: true, grant: { room: 'room', token: '' },
+    private: { id: 1, host: 1, joined: [1, 2], pending: [] } }
+  const parse = (author: number, points: number[]) => parseSnapshot(JSON.stringify({
+    ...state, board: { revision: 1, strokes: [{ author, color: 1, points }] },
+  }))
+  assert.ok(parse(2, [0, 0, 960, 540]))
+  assert.equal(parse(3, [1, 1]), null)
+  assert.equal(parse(1, [0, 541]), null)
+})

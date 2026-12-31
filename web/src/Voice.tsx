@@ -1,3 +1,4 @@
+import { Whiteboard } from './Whiteboard'
 import { PlayerName } from './Roster'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import type { Room } from 'livekit-client'
@@ -20,6 +21,7 @@ export function Voice({ state, listen }: { state: Snapshot, listen: SendVoice })
       <div>{t('privateJoined', { ids: numbers(call.joined) })}</div>
       {call.pending.length > 0 && <div>{t('privateWaiting', { ids: numbers(call.pending) })}</div>}
     </div>
+    {grant && state.board && <Whiteboard key={"board-" + grant.room} room={grant.room} board={state.board} self={self} send={listen} />}
     {incoming ? <button onClick={() => listen({ action: 'accept', id: call.id })}>{t('privateAccept')}</button> : audio}
     <button onClick={() => listen({ action: 'leave', id: call.id })}>
       {t(incoming ? 'privateDecline' : call.host === self ? 'privateEnd' : 'privateLeave')}

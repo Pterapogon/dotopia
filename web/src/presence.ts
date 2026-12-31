@@ -10,9 +10,13 @@ export type Player = Cell & {
 export type Grant = { room: string, token: string }
 export type PrivateCall = { id: number, host: number, joined: number[], pending: number[] }
 type Knock = { action: 'send', target: number } | { action: 'confirm' | 'dismiss', id: number }
-export type VoiceAction = boolean | { knock: Knock } | { presence: { raise: boolean } | { reaction: Reaction } | { availability: Availability } | { connectedRoom: string } } | { action: 'invite', targets: number[] } | { action: 'accept' | 'leave', id: number }
+export type Drawing = { color: number, points: number[] }
+export type Board = { revision: number, strokes: (Drawing & { author: number })[] }
+type BoardEdit = { room: string } & ({ action: 'undo' } | ({ action: 'draw' } & Drawing))
+export type VoiceAction = { board: BoardEdit } | boolean | { knock: Knock } | { presence: { raise: boolean } | { reaction: Reaction } | { availability: Availability } | { connectedRoom: string } } | { action: 'invite', targets: number[] } | { action: 'accept' | 'leave', id: number }
 export type SendVoice = (action: VoiceAction) => void
 export type Snapshot = {
+  board?: Board
   knocks?: { id: number, from: number, confirmed?: boolean }[]
   receipt?: { id: number, target: number, status: 'sent' | 'unavailable' }
   listening?: boolean, private?: PrivateCall, privateFailed?: boolean
@@ -63,6 +67,11 @@ export function parseSnapshot(raw: string): Snapshot | null {
       if (!all.includes(state.self) || new Set(all).size !== all.length || all.some(id => !ids.has(id))) return null
       if (state.grant && (call.pending.includes(state.self) || call.joined.length < 2)) return null
     }
+    if (state.board && (!call || !state.grant || !Array.isArray(state.board.strokes) ||
+        state.board.strokes.length > 80 || state.board.strokes.some((s: Drawing & { author: number }) =>
+          !call.joined.includes(s.author) || !Number.isInteger(s.color) || s.color < 0 || s.color > 3 ||
+          !Array.isArray(s.points) || !s.points.length || s.points.length > 320 || s.points.length % 2 ||
+          s.points.some((n: number, i: number) => !Number.isInteger(n) || n < 0 || n > (i % 2 ? 540 : 960))))) return null
     return ids.has(state.self) ? state : null
   } catch {
     return null
@@ -77,10 +86,13 @@ export function connectOffice(update: (state: Snapshot | null) => void, roomId =
   function open() {
     const path = roomId ? `/api/${guest ? "guest/" : ""}rooms/${roomId}/socket` : "/api/office"
     socket = new WebSocket(`wss://${location.host}${path}`)
+    let previous: Snapshot | undefined
     socket.onmessage = ({ data }) => {
       if (stopped) return
       const state = parseSnapshot(data)
       if (!state) return socket.close()
+      if (state.grant && state.private && state.grant.room === previous?.grant?.room) state.board ??= previous.board
+      previous = state
       delay = 500
       update(state)
     }
@@ -96,7 +108,7 @@ export function connectOffice(update: (state: Snapshot | null) => void, roomId =
     listen(action: VoiceAction) {
       if (socket.readyState !== WebSocket.OPEN) return
       const message = typeof action === 'boolean' ? { listening: action } :
-        'presence' in action || 'knock' in action ? action : { private: action }
+        'board' in action || 'presence' in action || 'knock' in action ? action : { private: action }
       socket.send(JSON.stringify(message))
     },
     move(direction: keyof typeof directions) {
