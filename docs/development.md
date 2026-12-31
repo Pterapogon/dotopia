@@ -230,3 +230,7 @@ POST /api/groups/{group}/files は application/octet-stream の本文と、フ�
 tests で `node --test --test-name-pattern=グループ dm.test.cjs` を実行すると、サイズ超過、送受信したバイト列と日本語名の一致、グループ外・参加解除後・再参加後の直接取得拒否も確認します。
 
 DELETE /api/groups/{group}/files/{seq} は参加中の送信者だけが実行できます。ファイル本体と投稿のファイル名を削除し、投稿順と既読位置を保ちます。保存済みのコピーやバックアップには影響しません。
+
+### アバターの体色（暫定）
+
+presence.avatarColor で本人の色だけを変更し、接続中の同室者に同期します。保存方法は未決です。tests で `node --test --test-name-pattern=同室で表示名 office.test.cjs` を実行し、別画面の参加者一覧とPhaserの描画色を確認できます。

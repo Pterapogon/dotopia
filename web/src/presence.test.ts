@@ -83,3 +83,9 @@ test('参加者以外の描画や範囲外の座標を拒否する', () => {
   assert.equal(parse(3, [1, 1]), null)
   assert.equal(parse(1, [0, 541]), null)
 })
+
+test('体色はパレット内の値のみ受け取る', () => {
+  const parse = (avatarColor: string) => parseSnapshot(JSON.stringify({ self: 1, players: [{ ...me, avatarColor }] }))
+  assert.ok(parse('grape'))
+  assert.equal(parse('unknown'), null)
+})

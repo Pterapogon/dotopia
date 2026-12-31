@@ -1,4 +1,5 @@
 {
+  "avatarColor": "体色（入室中のみ）", "mint": "ミント", "sky": "空色", "peach": "ピーチ", "grape": "ぶどう", "lemon": "レモン",
   "removeFile": "共有を取り消す", "removedFile": "ファイルの共有が取り消されました",
   "removeConfirm": "「{{name}}」を削除しますか？ 保存済みのコピーは削除されません。",
   "fileTitle": "ファイルを共有", "fileSelect": "ファイルを選択", "fileSend": "ファイルを送信", "fileSave": "保存",

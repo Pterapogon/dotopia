@@ -1,5 +1,5 @@
 import Phaser from 'phaser'
-import { connectOffice, type Player, type Snapshot, type SendVoice } from './presence'
+import { colors, palette, connectOffice, type Player, type Snapshot, type SendVoice } from './presence'
 import { step } from './movement'
 
 type Report = (state: Snapshot | null, listen: SendVoice) => void
@@ -23,9 +23,9 @@ class Office extends Phaser.Scene {
       width: map.width, height: map.height,
       hasTileAt: (x: number, y: number) => furniture.hasTileAt(x, y),
     }
-    this.textures.generate('slime', {
+    for (const color of colors) this.textures.generate('slime-' + color, {
       pixelWidth: 1,
-      palette: { ...Phaser.Create.Palettes.ARNE16, A: '#251939', B: '#47c5ac', C: '#74ffcd', D: '#fffde3', E: '#ff869d' },
+      palette: { ...Phaser.Create.Palettes.ARNE16, A: '#251939', B: palette[color][0], C: palette[color][1], D: '#fffde3', E: '#ff869d' },
       data: [
         '.....AAAAAA.....',
         '....ACCCCCCA....',
@@ -59,10 +59,11 @@ class Office extends Phaser.Scene {
         const { id } = player
         const x = player.x * 16 + 8
         const y = player.y * 16 + 8
+        const texture = 'slime-' + (player.avatarColor ?? 'mint')
         let avatar = avatars.get(id)
         if (!avatar) {
           const mine = id === state?.self
-          const slime = this.add.image(0, 0, 'slime')
+          const slime = this.add.image(0, 0, texture).setName('slime')
           avatar = this.add.container(x, y, [
             this.add.ellipse(0, 5, 16, 5, 0x261737, 0.45), slime,
           ])
@@ -79,6 +80,8 @@ class Office extends Phaser.Scene {
           this.tweens.killTweensOf(avatar)
           this.tweens.add({ targets: avatar, x, y, duration: 120 })
         }
+        const sprite = avatar.getByName('slime') as Phaser.GameObjects.Image
+        if (sprite.texture.key !== texture) sprite.setTexture(texture)
         avatar.setData({ x, y })
       }
     }, this.roomId, this.guest)

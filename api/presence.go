@@ -13,6 +13,7 @@ type Identity struct {
 type verifyPlayer func(*http.Request) (Identity, error)
 
 type presenceUpdate struct {
+	AvatarColor   string  `json:"avatarColor"`
 	Raise         *bool   `json:"raise"`
 	Reaction      string  `json:"reaction"`
 	Availability  string  `json:"availability"`
@@ -33,6 +34,16 @@ func (o *office) updatePresence(id int, p presenceUpdate) {
 	defer o.mu.Unlock()
 	s := o.members[id]
 	if s == nil {
+		return
+	}
+	if p.AvatarColor != "" {
+		switch p.AvatarColor {
+		case "mint", "sky", "peach", "grape", "lemon":
+			if s.player.AvatarColor != p.AvatarColor {
+				s.player.AvatarColor = p.AvatarColor
+				o.notify()
+			}
+		}
 		return
 	}
 	if p.Raise != nil {

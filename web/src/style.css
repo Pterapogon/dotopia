@@ -166,3 +166,7 @@ header > .notices {
 .whiteboard button:disabled { opacity: .5; cursor: default }
 .whiteboard svg { display: block; width: 100%; background: radial-gradient(#d7d9eb 1px, transparent 1px) 0 0 / 20px 20px #fcfcff; border-radius: 8px; touch-action: none; cursor: crosshair }
 .whiteboard p { margin: 12px 0 0; font-size: 13px }
+.avatar-dot { display: inline-block; width: 12px; height: 10px; border-radius: 8px 8px 4px 4px; margin-right: 6px }
+.avatar-colors { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 16px 0 }
+.roster .avatar-colors button { width: 30px; height: 28px; border-radius: 16px 16px 8px 8px; display: grid; place-items: center; padding: 0; color: #171331; border: 0 }
+.avatar-colors button[aria-pressed=true] { outline: 2px solid white; outline-offset: 2px }
