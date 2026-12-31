@@ -131,3 +131,21 @@ func TestPoseEndsOnMovement(t *testing.T) {
 		t.Fatal("still dancing")
 	}
 }
+
+func TestPetFollowsOnlyItsOwner(t *testing.T) {
+	o := newOffice(testPlan())
+	o.join()
+	o.join()
+	for _, pet := range []string{"cat", "bunny"} {
+		o.updatePresence(1, presenceUpdate{Pet: pet})
+		o.updatePresence(1, presenceUpdate{Pet: "unknown"})
+		o.move(1, "ArrowDown", time.Now())
+		if playerFor(t, o, 2, 1).Pet != pet || playerFor(t, o, 1, 2).Pet != "" {
+			t.Fatal("unexpected pet")
+		}
+	}
+	o.updatePresence(1, presenceUpdate{Pet: "none"})
+	if playerFor(t, o, 2, 1).Pet != "" {
+		t.Fatal("pet still visible")
+	}
+}

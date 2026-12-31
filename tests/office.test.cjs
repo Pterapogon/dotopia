@@ -228,6 +228,31 @@ test('同室で表示名と状態を共有し、再入室で表示名だけを�
   const a = await join(false, false)
   const b = await join(false, false)
   for (const page of [a, b]) await button(page, '2人が在室中').click()
+  await button(a, '茶トラ').click()
+  await b.getByRole('listitem').filter({ hasText: '茶トラ' }).waitFor()
+  const catY = () => {
+    const data = document.querySelector('canvas').getContext('2d').getImageData(0, 0, 352, 192).data
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i] === 255 && data[i + 1] === 171 && data[i + 2] === 66) return Math.floor(i / 1408)
+    }
+    return 0
+  }
+  await b.waitForFunction(catY)
+  const before = await b.evaluate(catY)
+  assert.ok(before > 0)
+  await button(a, '閉じる').click()
+  await a.keyboard.press('ArrowDown')
+  await b.waitForFunction(start => {
+    const ctx = document.querySelector('canvas').getContext('2d')
+    const data = ctx.getImageData(0, start + 16, 352, 1).data
+    return data.some((v, i) => i % 4 === 0 && v === 255 && data[i+1] === 171 && data[i+2] === 66)
+  }, before)
+  await button(a, '2人が在室中').click()
+  await button(a, '白うさぎ').click()
+  const rabbit = b.getByRole('listitem').filter({ hasText: '白うさぎ' })
+  await rabbit.waitFor()
+  await button(a, '連れない').click()
+  await rabbit.waitFor({ state: 'detached' })
   await button(a, 'ぶどう').click()
   await b.getByRole('listitem').getByRole('img', { name: 'ぶどう' }).waitFor()
   await b.waitForFunction(() => {

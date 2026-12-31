@@ -55,6 +55,16 @@ class Office extends Phaser.Scene {
         })
       }
     }
+    const petSprites = {
+      cat: ['.A.....A.', '.AA...AA.', '.ABAAABA.', 'ABBBBBBBA', 'ABABBBABA', 'ABBCCCBBA', '.ABBBBBA.', '.AA...AA.'],
+      bunny: ['..A...A..', '.ACA.ACA.', '.ACA.ACA.', '.ACAAACA.', 'ACCCCCCCA', 'ACACCCACA', 'ACCCBCCCA', '.ACCCCCA.', '.AA...AA.'],
+    }
+    for (const [name, data] of Object.entries(petSprites)) {
+      this.textures.generate(name, {
+        pixelWidth: 1, data, palette: { ...Phaser.Create.Palettes.ARNE16, A: '#291936', B: '#ffab42', C: '#fff1db' },
+      })
+    }
+    const companions = new Map<number, Phaser.GameObjects.Image>()
     const avatars = new Map<number, Phaser.GameObjects.Container>()
     let self: Player | undefined
     const connection = connectOffice(state => {
@@ -66,6 +76,12 @@ class Office extends Phaser.Scene {
         if (!active.has(id)) {
           this.tweens.killTweensOf(avatar)
           this.tweens.killTweensOf(avatar.getByName('slime'))
+          const pet = companions.get(id)
+          if (pet) {
+            this.tweens.killTweensOf(pet)
+            pet.destroy()
+            companions.delete(id)
+          }
           avatar.destroy()
           avatars.delete(id)
         }
@@ -103,6 +119,23 @@ class Office extends Phaser.Scene {
           if (player.pose === 'dance' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
             this.tweens.add({ targets: sprite, y: -3, duration: 210, ease: 'Sine.Out', yoyo: true, repeat: -1 })
             this.tweens.add({ targets: sprite, angle: { from: -12, to: 12 }, duration: 420, yoyo: true, repeat: -1 })
+          }
+        }
+        const pet = companions.get(id)
+        if (pet && !player.pet) {
+          this.tweens.killTweensOf(pet)
+          pet.destroy()
+          companions.delete(id)
+        } else if (player.pet) {
+          if (!pet) {
+            companions.set(id, this.add.image(x - 9, y + 4, player.pet).setDepth(2))
+          } else {
+            if (pet.texture.key !== player.pet) pet.setTexture(player.pet)
+            if (avatar.getData('x') !== x || avatar.getData('y') !== y) {
+              this.tweens.killTweensOf(pet)
+              const side = x < avatar.getData('x') ? 9 : -9
+              this.tweens.add({ targets: pet, x: x + side, y: y + 4, duration: 180, ease: 'Sine.Out' })
+            }
           }
         }
         avatar.setData({ x, y, pose: player.pose })

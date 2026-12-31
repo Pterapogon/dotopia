@@ -95,3 +95,10 @@ test('アバターの動作は既知の3種類だけを許可する', () => {
   for (const pose of ['sit', 'sleep', 'dance']) assert.ok(parse(pose))
   assert.equal(parse('unknown'), null)
 })
+
+test('ペットの種類を検証する', () => {
+  const parse = (pet: string) => parseSnapshot(JSON.stringify({ self: 1, players: [{ ...me, pet }] }))
+  assert.ok(parse('cat'))
+  assert.ok(parse('bunny'))
+  assert.equal(parse('other'), null)
+})
