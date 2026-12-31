@@ -65,7 +65,7 @@ func TestNoVoiceBridge(t *testing.T) {
 	}
 }
 
-func TestCameraOnlyForJoinedPrivateCallers(t *testing.T) {
+func TestVideoSourcesOnlyForJoinedPrivateCallers(t *testing.T) {
 	o := privateOffice()
 	o.privateAction(1, privateCommand{Action: "invite", Targets: []int{2, 3}})
 	o.privateAction(2, privateCommand{Action: "accept", ID: o.state(2).Private.ID})
@@ -80,7 +80,7 @@ func TestCameraOnlyForJoinedPrivateCallers(t *testing.T) {
 		}
 		video := token.Claims.(jwt.MapClaims)["video"].(map[string]any)
 		sources := video["canPublishSources"].([]any)
-		if len(sources) != 2 || sources[0] != "microphone" || sources[1] != "camera" || video["canPublishData"] != false {
+		if len(sources) != 3 || sources[0] != "microphone" || sources[1] != "camera" || sources[2] != "screen_share" || video["canPublishData"] != false {
 			t.Fatal("incorrect private sources")
 		}
 	}

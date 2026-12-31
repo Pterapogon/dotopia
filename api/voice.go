@@ -20,7 +20,7 @@ func (i issuer) enabled() bool { return i.key != "" && len(i.secret) >= 32 }
 func (i issuer) grant(room string, id int, private bool) *voiceGrant {
 	sources := []string{"microphone"}
 	if private {
-		sources = append(sources, "camera")
+		sources = append(sources, "camera", "screen_share")
 	}
 	now := time.Now()
 	claims := jwt.MapClaims{
