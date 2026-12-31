@@ -69,3 +69,70 @@ func TestGroupMembers(t *testing.T) {
 	change(u[2], u[2], false, nil)
 	change(u[0], u[2], true, nil)
 }
+
+func TestGroupVisibilityAndUnread(t *testing.T) {
+	ctx := t.Context()
+	s, office, u := groupFixture(t)
+	id, err := s.CreateGroup(ctx, u[1], office, "開発")
+	if err != nil {
+		t.Fatal(err)
+	}
+	post := func(actor int64, body string) {
+		t.Helper()
+		if _, err := s.PostGroup(ctx, actor, id, body); err != nil {
+			t.Fatal(err)
+		}
+	}
+	change := func(add bool) {
+		t.Helper()
+		if _, err := s.ChangeGroup(ctx, u[1], id, u[2], add); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check := func(actor int64, count, unread int) {
+		t.Helper()
+		inbox, err := s.GroupInbox(ctx, actor)
+		if err != nil || len(inbox) != count || (count > 0 && inbox[0].Unread != unread) {
+			t.Fatal(inbox, err)
+		}
+	}
+	post(u[1], "参加前")
+	change(true)
+	check(u[2], 1, 0)
+	check(u[0], 0, 0)
+	if _, err := s.GroupHistory(ctx, u[0], id, 0); err != space.ErrDenied {
+		t.Fatal("owner access")
+	}
+	post(u[1], "🌱")
+	post(u[2], "返信")
+	check(u[1], 1, 1)
+	check(u[2], 1, 1)
+	page, err := s.GroupHistory(ctx, u[2], id, 0)
+	if err != nil || len(page.Messages) != 2 || page.Messages[0].Body != "🌱" {
+		t.Fatal("history", err)
+	}
+	if _, err = s.ReadGroup(ctx, u[2], id, 999); err != space.ErrDenied {
+		t.Fatal("read future")
+	}
+	if ok, err := s.ReadGroup(ctx, u[2], id, 2); !ok || err != nil {
+		t.Fatal("read", err)
+	}
+	check(u[2], 1, 0)
+	check(u[1], 1, 1)
+	change(false)
+	check(u[2], 0, 0)
+	if _, err = s.PostGroup(ctx, u[2], id, "不可"); err != space.ErrDenied {
+		t.Fatal("post after removal")
+	}
+	post(u[1], "退出中")
+	change(true)
+	check(u[2], 1, 0)
+	again, err := s.GroupHistory(ctx, u[2], id, 0)
+	if err != nil || again.Joined == page.Joined || len(again.Messages) != 0 {
+		t.Fatal("history on rejoin")
+	}
+	older, err := s.GroupHistory(ctx, u[2], id, 1000)
+	if err != nil || len(older.Messages) != 0 {
+		t.Fatal("pagination bypass")
+	}
+}
