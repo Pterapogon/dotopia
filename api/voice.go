@@ -2,6 +2,7 @@ package main
 
 import (
 	"crypto/rand"
+	"dotopia/api/internal/board"
 	"slices"
 	"strconv"
 	"time"
@@ -61,11 +62,13 @@ func (o *office) regroup() {
 			if slices.Contains(v.Pending, id) {
 				s.grant = nil
 				s.group = nil
+				s.board = nil
 			}
 		} else if s.listening {
 			ids = append(ids, id)
 		} else {
 			s.group = nil
+			s.board = nil
 			s.grant = nil
 		}
 	}
@@ -96,9 +99,14 @@ func (o *office) assign(group []int, private bool) {
 	}
 	// Never reuse a room after its membership changes.
 	room := rand.Text()
+	var shared *board.Board
+	if private && len(group) > 1 {
+		shared = &board.Board{Strokes: []board.Stroke{}}
+	}
 	for _, id := range group {
 		s := o.members[id]
 		s.group = group
+		s.board = shared
 		s.grant = nil
 		if len(group) > 1 {
 			s.grant = o.voice.grant(room, id, private)

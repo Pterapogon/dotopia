@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"dotopia/api/internal/board"
 	"dotopia/api/internal/conversation"
 	"dotopia/api/internal/floor"
 	"net/http"
@@ -23,6 +24,7 @@ type participant struct {
 }
 
 type session struct {
+	board         *board.Board
 	inbox         []knockNotice
 	lastKnock     time.Time
 	receipt       *knockReceipt
@@ -91,6 +93,7 @@ func (o *office) leave(id int) {
 }
 
 type snapshot struct {
+	Board          *board.Board       `json:"board,omitempty"`
 	Knocks         []knockNotice      `json:"knocks,omitempty"`
 	Receipt        *knockReceipt      `json:"receipt,omitempty"`
 	Private        *conversation.View `json:"private,omitempty"`
@@ -109,6 +112,10 @@ func (o *office) state(id int) snapshot {
 	state := snapshot{Private: o.calls.ViewFor(id), PrivateFailed: s.privateFailed, Listening: s.listening, Self: id, VoiceAvailable: o.voice.enabled(), Grant: o.members[id].grant}
 	state.Knocks = append([]knockNotice(nil), s.inbox...)
 	state.Receipt = s.receipt
+	if s.board != nil && s.grant != nil {
+		copy := *s.board
+		state.Board = &copy
+	}
 	state.Players = o.visiblePlayers(s)
 	return state
 }
@@ -138,6 +145,7 @@ func (o *office) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		defer cancelRead()
 		for {
 			var input struct {
+				Board     *boardCommand   `json:"board"`
 				Knock     *knockCommand   `json:"knock,omitempty"`
 				Presence  *presenceUpdate `json:"presence,omitempty"`
 				Private   *privateCommand `json:"private,omitempty"`
@@ -146,6 +154,10 @@ func (o *office) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			if wsjson.Read(ctx, conn, &input) != nil {
 				return
+			}
+			if input.Board != nil {
+				o.draw(id, *input.Board)
+				continue
 			}
 			if input.Knock != nil {
 				o.knock(id, *input.Knock, time.Now())
@@ -168,6 +180,8 @@ func (o *office) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}()
+	var sentRoom string
+	var sentRevision int
 	check := time.NewTicker(5 * time.Second)
 	defer check.Stop()
 	heartbeat := time.NewTicker(20 * time.Second)
@@ -178,7 +192,15 @@ func (o *office) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		case <-s.changed:
 			write, cancel := context.WithTimeout(ctx, 5*time.Second)
-			err = wsjson.Write(write, conn, o.state(id))
+			state := o.state(id)
+			if state.Board != nil {
+				if sentRoom == state.Grant.Room && sentRevision == state.Board.Revision {
+					state.Board = nil
+				} else {
+					sentRoom, sentRevision = state.Grant.Room, state.Board.Revision
+				}
+			}
+			err = wsjson.Write(write, conn, state)
 			cancel()
 		case <-check.C:
 			latest, checkErr := o.verify(r)
