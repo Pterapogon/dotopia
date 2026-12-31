@@ -284,3 +284,46 @@ test('3画面でリアクション・挙手・ノックの配信範囲を確認�
   assert.equal(await c.locator('.notice-card').count(), 0)
   await button(b, '近くの人と通話する').waitFor()
 })
+
+test('限定通話で参加者が増えると映像を停止し、遅れた許可を引き継がない', { timeout: 90000 }, async t => {
+  const { join, button } = await voiceBrowser(t)
+  const host = await join(false, false)
+  const guest = await join(false, false)
+  const later = await join(false, false)
+  await host.getByText('3人が在室中').waitFor()
+  await button(host, '限定通話').click()
+  for (const box of await host.getByRole('checkbox').all()) await box.check()
+  await button(host, '選んだ相手を招待').click()
+  await button(guest, '参加する').click()
+  await button(host, 'カメラをオン').click()
+  await guest.waitForFunction(() => document.querySelector('video')?.videoWidth > 0)
+  assert.equal(await later.locator('video').count(), 0)
+
+  // Delay a camera request until the original call has been replaced.
+  await guest.evaluate(() => {
+    const devices = navigator.mediaDevices
+    const capture = devices.getUserMedia.bind(devices)
+    devices.getUserMedia = async options => {
+      if (!options.video) return capture(options)
+      await new Promise(resolve => { window.allowCamera = resolve })
+      const stream = await capture(options)
+      window.lateTrack = stream.getVideoTracks()[0]
+      return stream
+    }
+  })
+  await button(guest, 'カメラをオン').click()
+  await guest.waitForFunction(() => !!window.allowCamera)
+  await button(later, '参加する').click()
+  for (const page of [host, guest, later]) {
+    await page.locator('video').waitFor({ state: 'detached' })
+    await button(page, 'カメラをオン').waitFor()
+  }
+  await guest.evaluate(() => window.allowCamera())
+  await guest.waitForFunction(() => window.lateTrack?.readyState === 'ended')
+  for (const page of [host, guest, later]) {
+    assert.equal(await page.evaluate(() => window.cameraActive()), false)
+    assert.equal(await page.locator('video').count(), 0)
+  }
+  assert.equal(await later.evaluate(() => window.receivingVideo()), false)
+  await button(host, '全員の通話を終了').click()
+})
