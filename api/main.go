@@ -49,12 +49,13 @@ func main() {
 	if err != nil {
 		log.Fatal("account initialization failed")
 	}
-	directory := spaces{store: store, current: func(r *http.Request) (account.User, error) {
+	updates := &inboxUpdates{}
+	directory := spaces{updates: updates, store: store, current: func(r *http.Request) (account.User, error) {
 		return accounts.Current(r.Context(), tokenOf(r))
 	}}
 	mux := routes(plan, directory.verify)
 	directory.endpoints(mux)
-	messages{store: store, current: directory.current}.endpoints(mux)
+	messages{updates: updates, store: store, current: directory.current}.endpoints(mux)
 	login := auth{service: accounts}
 	login.endpoints(mux)
 	googleLogin{
