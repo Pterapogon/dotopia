@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 )
 
 func playerFor(t *testing.T, o *office, viewer, subject int) participant {
@@ -111,5 +112,22 @@ func TestAvatarColor(t *testing.T) {
 		if playerFor(t, o, 2, 1).AvatarColor != color || playerFor(t, o, 1, 2).AvatarColor != "" {
 			t.Fatal("invalid color or actor")
 		}
+	}
+}
+
+func TestPoseEndsOnMovement(t *testing.T) {
+	o := newOffice(testPlan())
+	o.join()
+	o.join()
+	for _, pose := range []string{"sit", "sleep", "dance"} {
+		o.updatePresence(1, presenceUpdate{Pose: pose})
+		o.updatePresence(1, presenceUpdate{Pose: "unknown"})
+		if playerFor(t, o, 2, 1).Pose != pose || playerFor(t, o, 2, 2).Pose != "" {
+			t.Fatal("unexpected pose")
+		}
+	}
+	o.move(1, "ArrowDown", time.Now())
+	if playerFor(t, o, 2, 1).Pose != "" {
+		t.Fatal("still dancing")
 	}
 }
