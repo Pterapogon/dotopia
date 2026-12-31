@@ -156,3 +156,13 @@ header > .notices {
   position: absolute; bottom: 6px; right: 6px; font-size: 12px;
   padding: 4px 10px; background: #18152ee6;
 }
+
+.whiteboard { width: min(86vw, 120vh); background: #241f42; color: white; border: 2px solid #8173bd; border-radius: 16px }
+.whiteboard::backdrop { background: #100d24aa }
+.whiteboard .tools { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 14px }
+.whiteboard .tools strong { margin-right: auto }
+.whiteboard button[aria-pressed] { border-radius: 50%; width: 30px; height: 30px; padding: 0 }
+.whiteboard button[aria-pressed=true] { outline: 3px solid white; outline-offset: 2px }
+.whiteboard button:disabled { opacity: .5; cursor: default }
+.whiteboard svg { display: block; width: 100%; background: radial-gradient(#d7d9eb 1px, transparent 1px) 0 0 / 20px 20px #fcfcff; border-radius: 8px; touch-action: none; cursor: crosshair }
+.whiteboard p { margin: 12px 0 0; font-size: 13px }

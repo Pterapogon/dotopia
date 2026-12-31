@@ -1,4 +1,10 @@
 {
+  "board": "ホワイトボード",
+  "boardHint": "参加者が変わるか通話が終わると、描いた内容は消えます。",
+  "boardFull": "上限に達しました。自分の線を取り消すと描けます。",
+  "boardArea": "描画エリア",
+  "boardUndo": "自分の線を戻す",
+  "ink0": "黒", "ink1": "青", "ink2": "赤", "ink3": "緑",
   "screenOn": "画面を共有",
   "screenOff": "共有を停止",
   "screenExpand": "全画面表示",
