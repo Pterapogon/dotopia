@@ -228,6 +228,17 @@ test('同室で表示名と状態を共有し、再入室で表示名だけを�
   const a = await join(false, false)
   const b = await join(false, false)
   for (const page of [a, b]) await button(page, '2人が在室中').click()
+  await button(a, 'ぶどう').click()
+  await b.getByRole('listitem').getByRole('img', { name: 'ぶどう' }).waitFor()
+  await b.waitForFunction(() => {
+    const ctx = document.querySelector('canvas').getContext('2d')
+    const data = ctx.getImageData(0, 0, 352, 192).data
+    let pixels = 0
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i] === 216 && data[i + 1] === 172 && data[i + 2] === 255) pixels++
+    }
+    return pixels > 20
+  })
   await a.getByLabel('表示名').fill('月見うさぎ')
   await button(a, '名前を保存').click()
   const row = b.getByRole('listitem').filter({ hasText: '月見うさぎ' })

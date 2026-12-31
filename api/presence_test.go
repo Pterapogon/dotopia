@@ -100,3 +100,16 @@ func TestHandOrder(t *testing.T) {
 		t.Fatal("hand survived disconnect")
 	}
 }
+
+func TestAvatarColor(t *testing.T) {
+	o := newOffice(testPlan())
+	o.join()
+	o.join()
+	for _, color := range []string{"mint", "sky", "peach", "grape", "lemon"} {
+		o.updatePresence(1, presenceUpdate{AvatarColor: color})
+		o.updatePresence(1, presenceUpdate{AvatarColor: "unknown"})
+		if playerFor(t, o, 2, 1).AvatarColor != color || playerFor(t, o, 1, 2).AvatarColor != "" {
+			t.Fatal("invalid color or actor")
+		}
+	}
+}

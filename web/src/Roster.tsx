@@ -1,9 +1,11 @@
 import { useRef, useState } from 'react'
 import i18next from 'i18next'
-import { orderedPlayers, statuses, type Player, type SendVoice, type Snapshot } from './presence'
+import { colors, palette, orderedPlayers, statuses, type Player, type SendVoice, type Snapshot } from './presence'
 
 export function PlayerName({ player }: { player: Player }) {
   return <span className="player-name">
+    <span className="avatar-dot" role="img" aria-label={i18next.t(player.avatarColor ?? 'mint')}
+      style={{ background: palette[player.avatarColor ?? 'mint'][1] }} />
     <bdi>{player.displayName || i18next.t('unnamed')}</bdi> <small>#{player.id}</small>
     {player.guest && <em>{i18next.t('guestBadge')}</em>}
   </span>
@@ -31,6 +33,14 @@ export function Roster({ state, listen }: { state: Snapshot, listen: SendVoice }
         </div>
         <Notices state={state} listen={listen} />
         {!me.guest && <Profile initial={me.displayName ?? ''} />}
+        <div className="avatar-colors" role="group" aria-label={t('avatarColor')}>
+          <span>{t('avatarColor')}</span>
+          {colors.map(color => <button key={color} aria-pressed={(me.avatarColor ?? 'mint') === color}
+            aria-label={t(color)} title={t(color)} style={{ background: palette[color][1] }}
+            onClick={() => listen({ presence: { avatarColor: color } })}>
+            {(me.avatarColor ?? 'mint') === color && '✓'}
+          </button>)}
+        </div>
         <div className="rooms" role="group" aria-label={t('myStatus')}>
           {statuses.map(status => <button key={status}
             aria-pressed={(me.availability ?? 'available') === status}
