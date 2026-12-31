@@ -327,3 +327,77 @@ test('限定通話で参加者が増えると映像を停止し、遅れた許�
   assert.equal(await later.evaluate(() => window.receivingVideo()), false)
   await button(host, '全員の通話を終了').click()
 })
+
+test('限定通話の画面共有は映像だけを送り、ブラウザとアプリの両方から停止できる', { timeout: 120000 }, async t => {
+  const { join, button } = await voiceBrowser(t)
+  const host = await join(false, false)
+  const peer = await join(false, false)
+  await host.getByText('2人が在室中').waitFor()
+  await button(host, '限定通話').click()
+  await host.getByRole('checkbox').check()
+  await button(host, '選んだ相手を招待').click()
+  await button(peer, '参加する').click()
+  await button(host, '画面を共有').waitFor()
+  const outside = await join()
+  const other = await join()
+  for (const page of [outside, other]) {
+    await button(page, 'ミュート解除').waitFor()
+    assert.equal(await button(page, '画面を共有').count(), 0)
+  }
+
+  // Capture only generated pixels, never the desktop. Cancel the first prompt.
+  await host.evaluate(() => {
+    let cancelled = false
+    navigator.mediaDevices.getDisplayMedia = async options => {
+      if (!cancelled) {
+        cancelled = true
+        throw new DOMException('cancelled', 'NotAllowedError')
+      }
+      window.audioRequested = !!options.audio
+      const canvas = document.createElement('canvas')
+      canvas.width = 640
+      canvas.height = 360
+      const ctx = canvas.getContext('2d')
+      const stream = canvas.captureStream(12)
+      const [track] = stream.getVideoTracks()
+      window.display = track
+      const timer = setInterval(() => {
+        if (track.readyState === 'ended') return clearInterval(timer)
+        ctx.fillStyle = '#304880'
+        ctx.fillRect(0, 0, 640, 360)
+        ctx.fillStyle = 'white'
+        ctx.fillText(String(performance.now()), 30, 30)
+      }, 80)
+      return stream
+    }
+  })
+  await button(host, '画面を共有').click()
+  await host.getByText(/画面共有を開始できません/).waitFor()
+  const start = async () => {
+    await button(host, '画面を共有').click()
+    await peer.waitForFunction(() => document.querySelector('.screen-strip video')?.videoWidth > 0)
+    assert.equal(await host.evaluate(() => window.audioRequested), false)
+  }
+  await start()
+  await peer.waitForFunction(() => window.receivingVideo())
+  await button(peer, '全画面表示').click()
+  await peer.waitForFunction(() => document.fullscreenElement?.tagName === 'VIDEO')
+  await peer.evaluate(() => document.exitFullscreen())
+  for (const page of [outside, other]) assert.equal(await page.evaluate(() => window.receivingVideo()), false)
+  await host.evaluate(() => {
+    window.display.stop()
+    window.display.dispatchEvent(new Event('ended'))
+  })
+  await peer.locator('.screen-strip').waitFor({ state: 'detached' })
+  await start()
+  await button(host, 'カメラをオン').click()
+  await peer.waitForFunction(() => document.querySelectorAll('video').length === 2)
+  await button(host, '共有を停止').click()
+  await peer.locator('.screen-strip').waitFor({ state: 'detached' })
+  assert.equal(await host.evaluate(() => window.display.readyState), 'ended')
+  assert.equal(await peer.locator('video').count(), 1)
+  await start()
+  await button(host, '全員の通話を終了').click()
+  await host.waitForFunction(() => window.display.readyState === 'ended')
+  await peer.locator('video').first().waitFor({ state: 'detached' })
+})

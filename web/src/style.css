@@ -148,3 +148,11 @@ header > .notices {
   position: absolute; bottom: 6px; left: 6px; padding: 3px 8px; font-size: 12px;
   background: #18152ed9; border-radius: 6px; color: #fcf8ff;
 }
+
+.screen-strip { left: 2vw; right: auto; max-height: 60vh }
+.screen-strip video { width: min(58vw, 92vh); object-fit: contain }
+.screen-strip video:fullscreen { width: 100%; height: 100% }
+.screen-strip figure button {
+  position: absolute; bottom: 6px; right: 6px; font-size: 12px;
+  padding: 4px 10px; background: #18152ee6;
+}
