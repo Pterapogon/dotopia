@@ -54,6 +54,7 @@ func main() {
 	}}
 	mux := routes(plan, directory.verify)
 	directory.endpoints(mux)
+	messages{store: store, current: directory.current}.endpoints(mux)
 	login := auth{service: accounts}
 	login.endpoints(mux)
 	googleLogin{
