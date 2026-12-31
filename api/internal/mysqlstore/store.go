@@ -53,7 +53,9 @@ func Open(ctx context.Context, password string) (*Store, error) {
    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
   )`,
 	}
-	for _, ddl := range append(append(schema, spaceSchema...), inviteSchema, dmSchema) {
+	schema = append(schema, spaceSchema...)
+	schema = append(schema, inviteSchema, dmSchema)
+	for _, ddl := range append(schema, groupSchema...) {
 		if _, err := db.ExecContext(ctx, ddl); err != nil {
 			db.Close()
 			return nil, err
