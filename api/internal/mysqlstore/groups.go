@@ -21,6 +21,7 @@ var groupSchema = []string{
  FOREIGN KEY(group_id,office_id) REFERENCES chat_groups(id,office_id) ON DELETE CASCADE,
  FOREIGN KEY(office_id,user_id) REFERENCES memberships(office_id,user_id) ON DELETE CASCADE
  )`,
+	groupPostSchema,
 }
 
 func (s *Store) CreateGroup(ctx context.Context, actor, office int64, raw string) (int64, error) {
