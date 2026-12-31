@@ -228,3 +228,5 @@ tests で `node --test --test-name-pattern=ホワイトボード office.test.cjs
 POST /api/groups/{group}/files は application/octet-stream の本文と、ファイル名をパーセントエンコードした X-Dotopia-Filename を受け取ります。GET /api/groups/{group}/files/{seq} は認証と参加期間を再確認して添付として返します。
 
 tests で `node --test --test-name-pattern=グループ dm.test.cjs` を実行すると、サイズ超過、送受信したバイト列と日本語名の一致、グループ外・参加解除後・再参加後の直接取得拒否も確認します。
+
+DELETE /api/groups/{group}/files/{seq} は参加中の送信者だけが実行できます。ファイル本体と投稿のファイル名を削除し、投稿順と既読位置を保ちます。保存済みのコピーやバックアップには影響しません。

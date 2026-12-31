@@ -126,6 +126,18 @@ test('グループの参加期間、未読、管理権限の引き継ぎ', { tim
     (await fetch('/api/groups/' + id + '/files/3')).status, id)
   assert.equal(await fileStatus(b), 200)
   assert.equal(await fileStatus(owner), 404)
+  assert.equal(await button(b, '共有を取り消す').count(), 0)
+  await b.getByText('ファイルを共有', { exact: true }).click()
+  await b.getByLabel('ファイルを選択').setInputFiles({
+    name: '下書き.txt', mimeType: 'text/plain', buffer: bytes,
+  })
+  await button(b, 'ファイルを送信').click()
+  await a.getByRole('button', { name: /下書き.txt.*保存/ }).waitFor()
+  await button(b, '共有を取り消す').click()
+  for (const page of [a, b]) {
+    await page.getByText('ファイルの共有が取り消されました').waitFor()
+    assert.equal(await page.getByRole('button', { name: /下書き.txt.*保存/ }).count(), 0)
+  }
   await post(b, '参加します')
   await a.getByRole('log').getByText('参加します').waitFor()
   await button(a, '外す').click()

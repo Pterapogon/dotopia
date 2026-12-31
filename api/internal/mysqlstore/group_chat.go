@@ -85,6 +85,7 @@ func (s *Store) GroupHistory(ctx context.Context, actor, id, before int64) (grou
 			if err := rows.Scan(&m.ID, &m.Sender, &m.Body, &m.Sent, &m.FileBytes); err != nil {
 				return err
 			}
+			m.FileRemoved = m.Body == ""
 			page.Messages = append(page.Messages, m)
 		}
 		slices.Reverse(page.Messages)

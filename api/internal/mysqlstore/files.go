@@ -32,3 +32,23 @@ func (s *Store) GroupFile(ctx context.Context, actor, id, seq int64) (string, []
 	}
 	return name, data, err
 }
+
+// RemoveFile preserves the post sequence and read cursors, but drops the name and bytes.
+func (s *Store) RemoveFile(ctx context.Context, actor, id, seq int64) ([]int64, error) {
+	var peers []int64
+	err := s.withGroup(ctx, actor, id, func(tx *sql.Tx, a chatAccess) error {
+		if seq <= a.after {
+			return space.ErrDenied
+		}
+		result, err := tx.ExecContext(ctx, `DELETE f FROM group_files f
+ JOIN group_posts p USING(group_id,seq)
+ WHERE f.group_id=? AND f.seq=? AND p.sender=?`, id, seq, actor)
+		if err = changed(result, err); err != nil {
+			return err
+		}
+		peers = a.members.IDs()
+		_, err = tx.ExecContext(ctx, "UPDATE group_posts SET body='' WHERE group_id=? AND seq=?", id, seq)
+		return err
+	})
+	return peers, err
+}

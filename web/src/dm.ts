@@ -1,4 +1,4 @@
-export type Message = { fileBytes?: number, id: number, sender: number, body: string, sent: number }
+export type Message = { fileRemoved?: boolean, fileBytes?: number, id: number, sender: number, body: string, sent: number }
 export type Member = { id: number, name: string }
 export type Group = { id: number, office: number, name: string, unread: number, joined: number }
 export type Page = { joined?: number, members?: Member[], name: string, messages: Message[], more: boolean }

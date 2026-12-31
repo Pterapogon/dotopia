@@ -181,6 +181,12 @@ function Conversation({ self, path, peer, group, office, revision, refresh, back
     })
   }, [latest, self, path, revision])
 
+  function removed(id: number) {
+    setPage(current => current && ({ ...current, messages: current.messages.map(m =>
+      m.id === id ? { ...m, body: '', fileBytes: undefined, fileRemoved: true } : m) }))
+    refresh()
+  }
+
   async function older() {
     if (!page?.messages.length) return
     setBusy(true)
@@ -219,7 +225,9 @@ function Conversation({ self, path, peer, group, office, revision, refresh, back
           <small>{m.sender === self ? t('yourself') : <>
             {names?.get(m.sender) && <><bdi>{names.get(m.sender)}</bdi>{' '}</>}#{m.sender}
           </>}　{new Date(m.sent).toLocaleString('ja-JP')}</small>
-          {group && m.fileBytes ? <FileDownload self={self} path={path} message={m} /> : <div dir="auto">{m.body}</div>}
+          {m.fileRemoved ? <small>{t('removedFile')}</small> : group && m.fileBytes
+            ? <FileDownload self={self} path={path} message={m} removed={() => removed(m.id)} />
+            : <div dir="auto">{m.body}</div>}
         </article>)}
       </div>
       {group && <FileSender self={self} path={path} refresh={refresh} />}

@@ -41,8 +41,18 @@ export function FileSender({ self, path, refresh }: Props & { refresh: () => voi
   </details>
 }
 
-export function FileDownload({ self, path, message }: Props & { message: Message }) {
+export function FileDownload({ self, path, message, removed }: Props & { message: Message, removed: () => void }) {
   const [failed, setFailed] = useState(false)
+  async function remove() {
+    if (!window.confirm(i18next.t('removeConfirm', { name: message.body }))) return
+    try {
+      const result = await fetch('/api/' + path + '/files/' + message.id, {
+        method: 'DELETE', headers: { 'X-Dotopia-User': String(self) },
+      })
+      if (!result.ok) throw new Error()
+      removed()
+    } catch { setFailed(true) }
+  }
   async function save() {
     setFailed(false)
     try {
@@ -60,6 +70,7 @@ export function FileDownload({ self, path, message }: Props & { message: Message
     <button className="file-save" onClick={save}>
       <bdi>{message.body}</bdi>（{message.fileBytes} B）{i18next.t('fileSave')}
     </button>
+    {message.sender === self && <button onClick={remove}>{i18next.t('removeFile')}</button>}
     {failed && <p role="alert">{i18next.t('fileFailed')}</p>}
   </>
 }
