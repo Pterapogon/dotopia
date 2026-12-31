@@ -3,7 +3,7 @@ const { randomUUID } = require('node:crypto')
 const test = require('node:test')
 const { chromium } = require('playwright')
 
-test('DMの配信、未読、履歴と所属の境界', { timeout: 120000 }, async t => {
+async function accounts(t) {
   const browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH,
     args: ['--host-resolver-rules=MAP dotopia.jp 127.0.0.1', '--no-proxy-server'],
@@ -21,7 +21,7 @@ test('DMの配信、未読、履歴と所属の境界', { timeout: 120000 }, asy
     const id = await p.evaluate(async () => (await (await fetch('/api/auth/me')).json()).id)
     return { p, id }
   }
-  const { p: owner } = await join()
+  const { p: owner, id: ownerId } = await join()
   const { p: a, id: aid } = await join()
   const { p: b, id: bid } = await join()
   const office = await owner.evaluate(async () => (await (await fetch('/api/offices', {
@@ -34,6 +34,11 @@ test('DMの配信、未読、履歴と所属の境界', { timeout: 120000 }, asy
   }
   await membership(aid, 'PUT')
   await membership(bid, 'PUT')
+  return { owner, ownerId, office, a, aid, b, bid, button, membership }
+}
+
+test('DMの配信、未読、履歴と所属の境界', { timeout: 120000 }, async t => {
+  const { owner, office, a, aid, b, bid, button, membership } = await accounts(t)
   await button(a, 'DM').click()
   await a.getByLabel('相手の利用者ID').fill(String(bid))
   await button(a, '宛先を確認').click()
@@ -66,4 +71,55 @@ test('DMの配信、未読、履歴と所属の境界', { timeout: 120000 }, asy
   assert.equal(await history(a, bid), 404)
   await b.getByRole('alert').waitFor()
   assert.equal(await b.getByRole('log').count(), 0)
+})
+
+test('グループの参加期間、未読、管理権限の引き継ぎ', { timeout: 120000 }, async t => {
+  const { owner, ownerId, a, b, bid, button } = await accounts(t)
+  const post = async (p, text) => {
+    await p.getByLabel('メッセージを入力').fill(text)
+    await button(p, '送信').click()
+    await p.getByRole('log').getByText(text).waitFor()
+  }
+  for (const p of [a, b]) p.on('dialog', dialog => dialog.accept())
+  await button(a, 'グループ').click()
+  await a.getByLabel('グループ名').fill('星空観測部')
+  await button(a, 'グループを作成').click()
+  await post(a, '結成時の投稿')
+  const id = await a.evaluate(async () => (await (await fetch('/api/groups')).json())[0].id)
+  const status = p => p.evaluate(async id => (await fetch('/api/groups/' + id)).status, id)
+  assert.equal(await status(owner), 404)
+  assert.equal(await status(b), 404)
+  await a.locator('summary').click()
+  async function add(user, count) {
+    await a.getByLabel('追加する利用者ID').fill(String(user))
+    await button(a, 'メンバーを追加').click()
+    await a.getByText('メンバー（' + count + '人）').waitFor()
+  }
+  await add(bid, 2)
+  await post(a, '今夜の観測')
+  await b.getByRole('button', { name: /グループ.*未読1件/ }).click()
+  await b.getByRole('button', { name: /星空観測部.*未読1件/ }).click()
+  await b.getByRole('log').getByText('今夜の観測').waitFor()
+  assert.equal(await b.getByText('結成時の投稿').count(), 0)
+  await b.locator('summary').click()
+  assert.equal(await button(b, 'メンバーを追加').count(), 0)
+  await post(b, '参加します')
+  await a.getByRole('log').getByText('参加します').waitFor()
+  await button(a, '外す').click()
+  await b.getByText('参加中のグループはありません。').waitFor()
+  assert.equal(await status(b), 404)
+  await post(a, '休止中の投稿')
+  await add(bid, 2)
+  await b.getByRole('button', { name: /星空観測部/ }).click()
+  await b.getByText('参加後のメッセージがここに表示されます。').waitFor()
+  assert.equal(await b.getByRole('log').locator('article').count(), 0)
+  await add(ownerId, 3)
+  await post(a, '全員集合')
+  await b.getByRole('log').getByText('全員集合').waitFor()
+  await owner.getByRole('button', { name: /グループ.*未読1件/ }).waitFor()
+  await button(a, '退出する').click()
+  await a.getByText('参加中のグループはありません。').waitFor()
+  await b.locator('summary').click()
+  await button(b, 'メンバーを追加').waitFor()
+  assert.equal(await status(a), 404)
 })

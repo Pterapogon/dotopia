@@ -11,7 +11,7 @@ export function DirectMessages({ self }: { self: number }) {
   const [open, setOpen] = useState(false)
   const [groups, setGroups] = useState<Group[]>([])
   const [groupMode, setGroupMode] = useState(false)
-  const [groupId, setGroupId] = useState<number>()
+  const [selection, setSelection] = useState<{ id: number, joined?: number }>()
   const [threads, setThreads] = useState<Thread[]>([])
   const [offices, setOffices] = useState<Place[]>([])
   const [pair, setPair] = useState<Pair>()
@@ -58,6 +58,12 @@ export function DirectMessages({ self }: { self: number }) {
         if (!active) return
         setThreads(inbox)
         setGroups(memberships)
+        setSelection(old => {
+          if (!old) return
+          const current = memberships.find((g: Group) => g.id === old.id)
+          if (!current || (old.joined && current.joined !== old.joined)) return
+          return { id: current.id, joined: current.joined }
+        })
         if (open) {
           const response = await fetch('/api/offices')
           if (!response.ok) throw new Error()
@@ -75,7 +81,10 @@ export function DirectMessages({ self }: { self: number }) {
 
   const unread = threads.reduce((sum, row) => sum + row.unread, 0)
   const officeName = (id: number) => (offices.find(o => o.id === id)?.name ?? '') + ' (#' + id + ')'
-  const selected = groups.find(g => g.id === groupId)
+  const selected = groups.find(g => g.id === selection?.id && g.joined === selection.joined)
+  function choose(id: number) {
+    setSelection({ id, joined: groups.find(g => g.id === id)?.joined })
+  }
   const unreadGroups = groups.reduce((sum, row) => sum + row.unread, 0)
   const title = t(groupMode ? 'groupChat' : 'dm')
   function launch(group: boolean, count: number) {
@@ -89,15 +98,15 @@ export function DirectMessages({ self }: { self: number }) {
     {launch(false, unread)}
     {launch(true, unreadGroups)}
     <dialog className="dm" ref={dialog} aria-label={title} onClose={() => {
-      setOpen(false); setPair(undefined); setPeer(''); setGroupId(undefined)
+      setOpen(false); setPair(undefined); setPeer(''); setSelection(undefined)
     }}>
       <div className="dm-row"><strong>{title}</strong>
         <button onClick={() => dialog.current?.close()}>{t('close')}</button>
       </div>
       {open && !failed && groupMode && (selected ?
         <Conversation key={selected.joined} self={self} path={'groups/' + selected.id} group={selected}
-          office={officeName(selected.office)} revision={revision} refresh={refresh} back={() => setGroupId(undefined)} />
-        : <GroupList self={self} groups={groups} offices={offices} choose={setGroupId} refresh={refresh} />)}
+          office={officeName(selected.office)} revision={revision} refresh={refresh} back={() => setSelection(undefined)} />
+        : <GroupList self={self} groups={groups} offices={offices} choose={choose} refresh={refresh} />)}
       {failed ? <p role="alert">{t('dmFailed')}</p> : open && !groupMode && (pair ?
         <Conversation key={pair.office + '/' + pair.peer} self={self} path={'dm/' + pair.office + '/' + pair.peer} peer={pair.peer}
           office={officeName(pair.office)} revision={revision} refresh={refresh} back={() => setPair(undefined)} />
