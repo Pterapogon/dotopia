@@ -17,11 +17,15 @@ type voiceGrant struct {
 
 func (i issuer) enabled() bool { return i.key != "" && len(i.secret) >= 32 }
 
-func (i issuer) grant(room string, id int) *voiceGrant {
+func (i issuer) grant(room string, id int, private bool) *voiceGrant {
+	sources := []string{"microphone"}
+	if private {
+		sources = append(sources, "camera")
+	}
 	now := time.Now()
 	claims := jwt.MapClaims{
 		"iss": i.key, "sub": strconv.Itoa(id), "nbf": now.Add(-5 * time.Second).Unix(), "exp": now.Add(90 * time.Second).Unix(),
-		"video": map[string]any{"room": room, "roomJoin": true, "canSubscribe": true, "canPublish": true, "canPublishSources": []string{"microphone"}, "canPublishData": false},
+		"video": map[string]any{"room": room, "roomJoin": true, "canSubscribe": true, "canPublish": true, "canPublishSources": sources, "canPublishData": false},
 	}
 	token, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(i.secret))
 	if err != nil {
@@ -52,7 +56,7 @@ func (o *office) regroup() {
 	for id, s := range o.members {
 		if v := o.calls.ViewFor(id); v != nil {
 			if id == v.Host {
-				o.assign(v.Joined)
+				o.assign(v.Joined, true)
 			}
 			if slices.Contains(v.Pending, id) {
 				s.grant = nil
@@ -81,11 +85,11 @@ func (o *office) regroup() {
 		}
 	}
 	for _, group := range groups {
-		o.assign(group)
+		o.assign(group, false)
 	}
 }
 
-func (o *office) assign(group []int) {
+func (o *office) assign(group []int, private bool) {
 	first := o.members[group[0]]
 	if slices.Equal(group, first.group) {
 		return
@@ -97,7 +101,7 @@ func (o *office) assign(group []int) {
 		s.group = group
 		s.grant = nil
 		if len(group) > 1 {
-			s.grant = o.voice.grant(room, id)
+			s.grant = o.voice.grant(room, id, private)
 		}
 	}
 }

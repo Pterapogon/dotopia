@@ -64,3 +64,24 @@ func TestNoVoiceBridge(t *testing.T) {
 		t.Fatal("remaining neighbors not connected")
 	}
 }
+
+func TestCameraOnlyForJoinedPrivateCallers(t *testing.T) {
+	o := privateOffice()
+	o.privateAction(1, privateCommand{Action: "invite", Targets: []int{2, 3}})
+	o.privateAction(2, privateCommand{Action: "accept", ID: o.state(2).Private.ID})
+	if o.state(3).Grant != nil {
+		t.Fatal("pending invitation received media access")
+	}
+	for _, id := range []int{1, 2} {
+		grant := o.state(id).Grant
+		token, err := jwt.Parse(grant.Token, func(*jwt.Token) (any, error) { return []byte(o.voice.secret), nil }, jwt.WithValidMethods([]string{"HS256"}))
+		if err != nil {
+			t.Fatal("invalid grant")
+		}
+		video := token.Claims.(jwt.MapClaims)["video"].(map[string]any)
+		sources := video["canPublishSources"].([]any)
+		if len(sources) != 2 || sources[0] != "microphone" || sources[1] != "camera" || video["canPublishData"] != false {
+			t.Fatal("incorrect private sources")
+		}
+	}
+}
