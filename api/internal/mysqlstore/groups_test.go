@@ -136,3 +136,47 @@ func TestGroupVisibilityAndUnread(t *testing.T) {
 		t.Fatal("pagination bypass")
 	}
 }
+
+func TestGroupFileMembership(t *testing.T) {
+	ctx := t.Context()
+	s, office, u := groupFixture(t)
+	id, err := s.CreateGroup(ctx, u[1], office, "資料")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.ShareFile(ctx, u[0], id, "案.txt", []byte("x")); err != space.ErrDenied {
+		t.Fatal(err)
+	}
+	share := func() {
+		if _, err := s.ShareFile(ctx, u[1], id, "案.txt", []byte("abc")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	change := func(add bool) {
+		if _, err := s.ChangeGroup(ctx, u[1], id, u[2], add); err != nil {
+			t.Fatal(err)
+		}
+	}
+	denied := func(actor, seq int64) {
+		if _, data, err := s.GroupFile(ctx, actor, id, seq); err != space.ErrDenied || len(data) != 0 {
+			t.Fatal("disclosed file")
+		}
+	}
+	share()
+	change(true)
+	denied(u[2], 1)
+	share()
+	denied(u[0], 2)
+	page, err := s.GroupHistory(ctx, u[2], id, 0)
+	if err != nil || len(page.Messages) != 1 || page.Messages[0].FileBytes != 3 {
+		t.Fatal("metadata", err)
+	}
+	name, data, err := s.GroupFile(ctx, u[2], id, 2)
+	if err != nil || name != "案.txt" || string(data) != "abc" {
+		t.Fatal("download", err)
+	}
+	change(false)
+	denied(u[2], 2)
+	change(true)
+	denied(u[2], 2)
+}

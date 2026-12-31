@@ -42,14 +42,21 @@ func (s *Store) PostGroup(ctx context.Context, actor, id int64, raw string) ([]i
 	if err != nil {
 		return nil, err
 	}
+	return s.appendPost(ctx, actor, id, text, nil)
+}
+
+func (s *Store) appendPost(ctx context.Context, actor, id int64, text string, data []byte) ([]int64, error) {
 	var peers []int64
-	err = s.withGroup(ctx, actor, id, func(tx *sql.Tx, a chatAccess) error {
+	err := s.withGroup(ctx, actor, id, func(tx *sql.Tx, a chatAccess) error {
 		peers = a.members.IDs()
 		if _, err := tx.ExecContext(ctx, "UPDATE chat_groups SET seq=seq+1 WHERE id=?", id); err != nil {
 			return err
 		}
 		_, err := tx.ExecContext(ctx, `INSERT INTO group_posts(group_id,seq,sender,body,sent)
  VALUES(?,?,?,?,UNIX_TIMESTAMP(CURRENT_TIMESTAMP(3))*1000)`, id, a.seq+1, actor, text)
+		if err == nil && data != nil {
+			_, err = tx.ExecContext(ctx, "INSERT INTO group_files(group_id,seq,content) VALUES(?,?,?)", id, a.seq+1, data)
+		}
 		return err
 	})
 	return peers, err
@@ -62,7 +69,8 @@ func (s *Store) GroupHistory(ctx context.Context, actor, id, before int64) (grou
 		page.Joined = a.joined
 		page.Name = a.name
 		page.Messages = []dm.Message{}
-		rows, err := tx.QueryContext(ctx, `SELECT seq,sender,body,sent FROM group_posts
+		rows, err := tx.QueryContext(ctx, `SELECT seq,sender,body,sent,COALESCE(OCTET_LENGTH(content),0)
+ FROM group_posts LEFT JOIN group_files USING(group_id,seq)
  WHERE group_id=? AND seq>? AND (?=0 OR seq<?) ORDER BY seq DESC LIMIT ?`, id, a.after, before, before, dm.PageSize+1)
 		if err != nil {
 			return err
@@ -74,7 +82,7 @@ func (s *Store) GroupHistory(ctx context.Context, actor, id, before int64) (grou
 				break
 			}
 			var m dm.Message
-			if err := rows.Scan(&m.ID, &m.Sender, &m.Body, &m.Sent); err != nil {
+			if err := rows.Scan(&m.ID, &m.Sender, &m.Body, &m.Sent, &m.FileBytes); err != nil {
 				return err
 			}
 			page.Messages = append(page.Messages, m)
