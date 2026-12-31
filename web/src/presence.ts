@@ -1,5 +1,7 @@
 import type { Cell, directions } from './movement'
 
+export const pets = ['cat', 'bunny'] as const
+export type Pet = typeof pets[number]
 export const poses = ['sit', 'sleep', 'dance'] as const
 export type Pose = typeof poses[number]
 export const colors = ['mint', 'sky', 'peach', 'grape', 'lemon'] as const
@@ -13,7 +15,7 @@ export type Reaction = typeof reactions[number]
 export const statuses = ['available', 'away', 'focus'] as const
 export type Availability = typeof statuses[number]
 export type Player = Cell & {
-  pose?: Pose, avatarColor?: AvatarColor, hand?: number, reaction?: Reaction, id: number, displayName?: string, guest?: boolean, availability?: Availability, talkingWith?: number[]
+  pet?: Pet, pose?: Pose, avatarColor?: AvatarColor, hand?: number, reaction?: Reaction, id: number, displayName?: string, guest?: boolean, availability?: Availability, talkingWith?: number[]
 }
 export type Grant = { room: string, token: string }
 export type PrivateCall = { id: number, host: number, joined: number[], pending: number[] }
@@ -21,7 +23,7 @@ type Knock = { action: 'send', target: number } | { action: 'confirm' | 'dismiss
 export type Drawing = { color: number, points: number[] }
 export type Board = { revision: number, strokes: (Drawing & { author: number })[] }
 type BoardEdit = { room: string } & ({ action: 'undo' } | ({ action: 'draw' } & Drawing))
-export type VoiceAction = { board: BoardEdit } | boolean | { knock: Knock } | { presence: { pose: Pose | 'stand' } | { avatarColor: AvatarColor } | { raise: boolean } | { reaction: Reaction } | { availability: Availability } | { connectedRoom: string } } | { action: 'invite', targets: number[] } | { action: 'accept' | 'leave', id: number }
+export type VoiceAction = { board: BoardEdit } | boolean | { knock: Knock } | { presence: { pet: Pet | 'none' } | { pose: Pose | 'stand' } | { avatarColor: AvatarColor } | { raise: boolean } | { reaction: Reaction } | { availability: Availability } | { connectedRoom: string } } | { action: 'invite', targets: number[] } | { action: 'accept' | 'leave', id: number }
 export type SendVoice = (action: VoiceAction) => void
 export type Snapshot = {
   board?: Board
@@ -42,6 +44,7 @@ export function parseSnapshot(raw: string): Snapshot | null {
       if (!Number.isSafeInteger(p.id) || p.id < 1 || ids.has(p.id) ||
           !Number.isInteger(p.x) || !Number.isInteger(p.y) ||
           p.x < 1 || p.x > 20 || p.y < 3 || p.y > 10) return null
+      if (p.pet !== undefined && !pets.includes(p.pet)) return null
       if (p.pose !== undefined && !poses.includes(p.pose)) return null
       if (p.avatarColor !== undefined && !colors.includes(p.avatarColor)) return null
       if (p.availability !== undefined && !statuses.includes(p.availability)) return null
