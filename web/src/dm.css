@@ -26,3 +26,6 @@
 .group-people summary { cursor: pointer; font-weight: bold; color: #83f3cb }
 .group-people button { white-space: nowrap }
 @media (max-width: 1150px) { header { flex-wrap: wrap; gap: 8px; padding-block: 8px } }
+.attachment { margin: 12px 0 }
+.attachment summary { cursor: pointer; color: #83f3cb; margin-bottom: 8px }
+.dm .file-save { display: block; text-align: left; background: #393154; color: #83f3cb; margin-top: 4px; max-width: 100% }
