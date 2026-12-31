@@ -23,10 +23,7 @@ class Office extends Phaser.Scene {
       width: map.width, height: map.height,
       hasTileAt: (x: number, y: number) => furniture.hasTileAt(x, y),
     }
-    for (const color of colors) this.textures.generate('slime-' + color, {
-      pixelWidth: 1,
-      palette: { ...Phaser.Create.Palettes.ARNE16, A: '#251939', B: palette[color][0], C: palette[color][1], D: '#fffde3', E: '#ff869d' },
-      data: [
+    const standing = [
         '.....AAAAAA.....',
         '....ACCCCCCA....',
         '...ACDDCCCCCA...',
@@ -39,8 +36,25 @@ class Office extends Phaser.Scene {
         'ABCCCCCCCCCCCCBA',
         '.ABBBBBBBBBBBBA.',
         '..AAAAAAAAAAAA..',
-      ],
-    })
+    ]
+    const frames = {
+      stand: standing,
+      sit: ['................', '................', ...standing.slice(0, 7),
+        'AACEECCAACCEECAA', 'ABBBBBBBBBBBBBBA', '.AAAAAAAAAAAAAA.'],
+      sleep: ['................', '................', '................', '................',
+        '....AAAAAAAA....', '..AACDDCCCCCAA..', '.ACDDCCCCCCCCCA.', 'ACCCAACCCCAACCCA',
+        'ACCEECCCCCCEECCA', 'ABCCCCCAACCCCCBA', '.ABBBBBBBBBBBBA.', '..AAAAAAAAAAAA..'],
+      dance: [...standing.slice(0, 5), 'AACCACCCCCCAACAA', 'ACCAACCCCCCAACCA',
+        'AAEECCCAACCCEEAA', '.ACCCCAAAACCCCA.', ...standing.slice(9)],
+    }
+    for (const color of colors) {
+      for (const [pose, data] of Object.entries(frames)) {
+        this.textures.generate(color + '-' + pose, {
+          pixelWidth: 1, data,
+          palette: { ...Phaser.Create.Palettes.ARNE16, A: '#251939', B: palette[color][0], C: palette[color][1], D: '#fffde3', E: '#ff869d' },
+        })
+      }
+    }
     const avatars = new Map<number, Phaser.GameObjects.Container>()
     let self: Player | undefined
     const connection = connectOffice(state => {
@@ -51,6 +65,7 @@ class Office extends Phaser.Scene {
       for (const [id, avatar] of avatars) {
         if (!active.has(id)) {
           this.tweens.killTweensOf(avatar)
+          this.tweens.killTweensOf(avatar.getByName('slime'))
           avatar.destroy()
           avatars.delete(id)
         }
@@ -59,7 +74,7 @@ class Office extends Phaser.Scene {
         const { id } = player
         const x = player.x * 16 + 8
         const y = player.y * 16 + 8
-        const texture = 'slime-' + (player.avatarColor ?? 'mint')
+        const texture = (player.avatarColor ?? 'mint') + '-' + (player.pose ?? 'stand')
         let avatar = avatars.get(id)
         if (!avatar) {
           const mine = id === state?.self
@@ -82,7 +97,15 @@ class Office extends Phaser.Scene {
         }
         const sprite = avatar.getByName('slime') as Phaser.GameObjects.Image
         if (sprite.texture.key !== texture) sprite.setTexture(texture)
-        avatar.setData({ x, y })
+        if (avatar.getData('pose') !== player.pose) {
+          this.tweens.killTweensOf(sprite)
+          sprite.setPosition(0, 0).setAngle(0)
+          if (player.pose === 'dance' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            this.tweens.add({ targets: sprite, y: -3, duration: 210, ease: 'Sine.Out', yoyo: true, repeat: -1 })
+            this.tweens.add({ targets: sprite, angle: { from: -12, to: 12 }, duration: 420, yoyo: true, repeat: -1 })
+          }
+        }
+        avatar.setData({ x, y, pose: player.pose })
       }
     }, this.roomId, this.guest)
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, connection.stop)

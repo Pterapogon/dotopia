@@ -89,3 +89,9 @@ test('体色はパレット内の値のみ受け取る', () => {
   assert.ok(parse('grape'))
   assert.equal(parse('unknown'), null)
 })
+
+test('アバターの動作は既知の3種類だけを許可する', () => {
+  const parse = (pose: string) => parseSnapshot(JSON.stringify({ self: 1, players: [{ ...me, pose }] }))
+  for (const pose of ['sit', 'sleep', 'dance']) assert.ok(parse(pose))
+  assert.equal(parse('unknown'), null)
+})

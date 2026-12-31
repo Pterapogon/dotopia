@@ -14,6 +14,7 @@ import (
 )
 
 type participant struct {
+	Pose        string `json:"pose,omitempty"`
 	AvatarColor string `json:"avatarColor,omitempty"`
 	Hand        int    `json:"hand,omitempty"`
 	Reaction    string `json:"reaction,omitempty"`
@@ -241,6 +242,7 @@ func (o *office) move(id int, key string, now time.Time) bool {
 	next := o.plan.Step(s.player.Cell, key)
 	if next != s.player.Cell {
 		s.player.Cell = next
+		s.player.Pose = ""
 		o.notify()
 	}
 	return true

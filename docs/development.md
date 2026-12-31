@@ -234,3 +234,7 @@ DELETE /api/groups/{group}/files/{seq} は参加中の送信者だけが実行�
 ### アバターの体色（暫定）
 
 presence.avatarColor で本人の色だけを変更し、接続中の同室者に同期します。保存方法は未決です。tests で `node --test --test-name-pattern=同室で表示名 office.test.cjs` を実行し、別画面の参加者一覧とPhaserの描画色を確認できます。
+
+### アバターの動作
+
+presence.pose は sit、sleep、dance、stand（解除）を受け付けます。移動が成立した場合も解除し、在席状態や通話は変更しません。モーション軽減設定ではダンスの跳ねる動きを止めます。tests で `node --test --test-name-pattern=リアクション office.test.cjs` を実行し、同室への反映と移動時の解除を確認します。

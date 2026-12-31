@@ -263,6 +263,12 @@ test('3画面でリアクション・挙手・ノックの配信範囲を確認�
   const b = await join(false, false)
   const c = await join(false, false)
   for (const p of [a, b, c]) await button(p, '3人が在室中').waitFor()
+  for (const pose of ['座る', '寝る', '踊る']) {
+    await button(a, pose).click()
+    await c.getByRole('img', { name: new RegExp(pose) }).waitFor()
+  }
+  await a.keyboard.press('ArrowDown')
+  await c.getByRole('img', { name: /踊る/ }).waitFor({ state: 'detached' })
   await button(b, '挙手').click()
   await c.getByRole('img', { name: /挙手中/ }).waitFor()
   await button(a, '挙手').click()
