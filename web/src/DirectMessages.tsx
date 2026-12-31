@@ -1,6 +1,7 @@
+import { GroupList, Participants } from './GroupList'
 import { useEffect, useRef, useState } from 'react'
 import i18next from 'i18next'
-import { combine, request, validPeer, type Page, type Pair, type Thread } from './dm'
+import { combine, mergePage, type Group, request, validPeer, type Page, type Pair, type Thread } from './dm'
 import type { Place } from './Spaces'
 import './dm.css'
 
@@ -8,6 +9,9 @@ export function DirectMessages({ self }: { self: number }) {
   const t = i18next.t.bind(i18next)
   const dialog = useRef<HTMLDialogElement>(null)
   const [open, setOpen] = useState(false)
+  const [groups, setGroups] = useState<Group[]>([])
+  const [groupMode, setGroupMode] = useState(false)
+  const [groupId, setGroupId] = useState<number>()
   const [threads, setThreads] = useState<Thread[]>([])
   const [offices, setOffices] = useState<Place[]>([])
   const [pair, setPair] = useState<Pair>()
@@ -49,9 +53,11 @@ export function DirectMessages({ self }: { self: number }) {
     let active = true
     async function load() {
       try {
-        const inbox = await (await request(self, '')).json()
+        const [inbox, memberships] = await Promise.all(['dm', 'groups'].map(async path =>
+          (await request(self, path)).json()))
         if (!active) return
         setThreads(inbox)
+        setGroups(memberships)
         if (open) {
           const response = await fetch('/api/offices')
           if (!response.ok) throw new Error()
@@ -60,7 +66,7 @@ export function DirectMessages({ self }: { self: number }) {
         }
         if (active) setFailed(false)
       } catch {
-        if (active) { setFailed(true); setThreads([]); setOffices([]) }
+        if (active) { setFailed(true); setThreads([]); setGroups([]); setOffices([]) }
       }
     }
     void load()
@@ -68,20 +74,32 @@ export function DirectMessages({ self }: { self: number }) {
   }, [self, revision, open])
 
   const unread = threads.reduce((sum, row) => sum + row.unread, 0)
-  const officeName = (id: number) => offices.find(o => o.id === id)?.name
-  return <>
-    <button className="dm-open" onClick={() => {
+  const officeName = (id: number) => (offices.find(o => o.id === id)?.name ?? '') + ' (#' + id + ')'
+  const selected = groups.find(g => g.id === groupId)
+  const unreadGroups = groups.reduce((sum, row) => sum + row.unread, 0)
+  const title = t(groupMode ? 'groupChat' : 'dm')
+  function launch(group: boolean, count: number) {
+    return <button className="dm-open" onClick={() => {
+      setGroupMode(group)
       setOpen(true)
       dialog.current?.showModal()
-    }}>{t('dm')} {unread > 0 && <span aria-live="polite">{t('dmUnread', { count: unread })}</span>}</button>
-    <dialog className="dm" ref={dialog} aria-label={t('dm')} onClose={() => {
-      setOpen(false); setPair(undefined); setPeer('')
+    }}>{t(group ? 'groupChat' : 'dm')} {count > 0 && <span aria-live="polite">{t('dmUnread', { count })}</span>}</button>
+  }
+  return <>
+    {launch(false, unread)}
+    {launch(true, unreadGroups)}
+    <dialog className="dm" ref={dialog} aria-label={title} onClose={() => {
+      setOpen(false); setPair(undefined); setPeer(''); setGroupId(undefined)
     }}>
-      <div className="dm-row"><strong>{t('dm')}</strong>
+      <div className="dm-row"><strong>{title}</strong>
         <button onClick={() => dialog.current?.close()}>{t('close')}</button>
       </div>
-      {failed ? <p role="alert">{t('dmFailed')}</p> : open && (pair ?
-        <Conversation key={pair.office + '/' + pair.peer} self={self} pair={pair}
+      {open && !failed && groupMode && (selected ?
+        <Conversation key={selected.joined} self={self} path={'groups/' + selected.id} group={selected}
+          office={officeName(selected.office)} revision={revision} refresh={refresh} back={() => setGroupId(undefined)} />
+        : <GroupList self={self} groups={groups} offices={offices} choose={setGroupId} refresh={refresh} />)}
+      {failed ? <p role="alert">{t('dmFailed')}</p> : open && !groupMode && (pair ?
+        <Conversation key={pair.office + '/' + pair.peer} self={self} path={'dm/' + pair.office + '/' + pair.peer} peer={pair.peer}
           office={officeName(pair.office)} revision={revision} refresh={refresh} back={() => setPair(undefined)} />
         : <>
           <p>{t('yourId', { id: self })}</p>
@@ -102,7 +120,7 @@ export function DirectMessages({ self }: { self: number }) {
           {threads.map(row => <button className="dm-thread" key={row.office + '/' + row.peer}
             onClick={() => setPair(row)}>
             <span><bdi>{row.name || t('unnamed')}</bdi> #{row.peer}
-              <small>{officeName(row.office)} (#{row.office})</small>
+              <small>{officeName(row.office)}</small>
             </span>
             {row.unread > 0 && <strong>{t('dmUnread', { count: row.unread })}</strong>}
           </button>)}
@@ -112,12 +130,11 @@ export function DirectMessages({ self }: { self: number }) {
 }
 
 type ConversationProps = {
-  self: number, pair: Pair, office?: string, revision: number, refresh: () => void, back: () => void
+  self: number, path: string, peer?: number, group?: Group, office?: string, revision: number, refresh: () => void, back: () => void
 }
 
-function Conversation({ self, pair, office, revision, refresh, back }: ConversationProps) {
+function Conversation({ self, path, peer, group, office, revision, refresh, back }: ConversationProps) {
   const t = i18next.t.bind(i18next)
-  const path = '/' + pair.office + '/' + pair.peer
   const [page, setPage] = useState<Page>()
   const [body, setBody] = useState('')
   const [busy, setBusy] = useState(false)
@@ -132,10 +149,8 @@ function Conversation({ self, pair, office, revision, refresh, back }: Conversat
       try {
         const next: Page = await (await request(self, path)).json()
         if (!active) return
-        setPage(old => {
-          if (!old || !next.messages.some(m => old.messages.at(-1)?.id === m.id)) return next
-          return { name: next.name, more: old.more, messages: combine(old.messages, next.messages) }
-        })
+        if (next.joined !== group?.joined) { setPage(undefined); return }
+        setPage(old => mergePage(old, next))
         setError('')
       } catch (err) {
         if (active) { setPage(undefined); setError((err as Error).message === 'dmDenied' ? 'dmDenied' : 'dmFailed') }
@@ -160,7 +175,7 @@ function Conversation({ self, pair, office, revision, refresh, back }: Conversat
     setBusy(true)
     try {
       const old: Page = await (await request(self, path + '?before=' + page.messages[0].id)).json()
-      setPage(current => current && { ...current, more: old.more, messages: combine(old.messages, current.messages) })
+      setPage(current => current && old.joined === current.joined ? { ...current, more: old.more, messages: combine(old.messages, current.messages) } : current)
     } catch { setError('dmFailed') }
     finally { setBusy(false) }
   }
@@ -178,17 +193,19 @@ function Conversation({ self, pair, office, revision, refresh, back }: Conversat
 
   return <>
     <div className="dm-row">
-      <button onClick={back}>{t('dmBack')}</button>
-      <small>{office} (#{pair.office})</small>
+      <button onClick={back}>{t(group ? 'groupsBack' : 'dmBack')}</button>
+      <small>{office}</small>
     </div>
     {error && <p role="alert">{t(error)}</p>}
     {page && <>
-      <h3><bdi>{page.name || t('unnamed')}</bdi> #{pair.peer}</h3>
+      <h3><bdi>{page.name || t('unnamed')}</bdi> #{group?.id ?? peer}</h3>
+      {group && page.members && <Participants self={self} group={group} members={page.members}
+        refresh={refresh} back={back} />}
       <div ref={list} className="dm-log" role="log" aria-label={t('dmHistory')}>
         {page.more && <button disabled={busy} onClick={older}>{t('dmOlder')}</button>}
-        {!page.messages.length && <p>{t('dmFirst')}</p>}
+        {!page.messages.length && <p>{t(group ? 'groupFirst' : 'dmFirst')}</p>}
         {page.messages.map(m => <article key={m.id} className={m.sender === self ? 'mine' : ''}>
-          <small>{m.sender === self ? t('yourself') : '#' + pair.peer}　{new Date(m.sent).toLocaleString('ja-JP')}</small>
+          <small>{m.sender === self ? t('yourself') : '#' + m.sender}　{new Date(m.sent).toLocaleString('ja-JP')}</small>
           <div dir="auto">{m.body}</div>
         </article>)}
       </div>

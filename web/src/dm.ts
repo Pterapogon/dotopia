@@ -1,5 +1,7 @@
 export type Message = { id: number, sender: number, body: string, sent: number }
-export type Page = { name: string, messages: Message[], more: boolean }
+export type Member = { id: number, name: string }
+export type Group = { id: number, office: number, name: string, unread: number, joined: number }
+export type Page = { joined?: number, members?: Member[], name: string, messages: Message[], more: boolean }
 export type Pair = { office: number, peer: number }
 export type Thread = Pair & { name: string, unread: number }
 
@@ -14,7 +16,7 @@ export function validPeer(raw: string, self: number) {
 }
 
 export async function request(self: number, path: string, data?: object) {
-  const response = await fetch('/api/dm' + path, {
+  const response = await fetch('/api/' + path, {
     method: data ? 'POST' : 'GET',
     headers: { 'Content-Type': 'application/json', 'X-Dotopia-User': String(self) },
     body: data && JSON.stringify(data),
@@ -22,4 +24,9 @@ export async function request(self: number, path: string, data?: object) {
   })
   if (!response.ok) throw new Error(response.status === 404 ? 'dmDenied' : 'dmFailed')
   return response
+}
+
+export function mergePage(old: Page | undefined, next: Page): Page {
+  if (!old || old.joined !== next.joined || !next.messages.some(m => old.messages.at(-1)?.id === m.id)) return next
+  return { ...next, more: old.more, messages: combine(old.messages, next.messages) }
 }
