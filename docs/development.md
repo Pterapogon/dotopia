@@ -224,3 +224,5 @@ tests で `node --test --test-name-pattern=ホワイトボード office.test.cjs
 ### グループ添付（暫定）
 
 1投稿に1ファイル、1バイト〜1 MiB。拡張子は txt、png、jpg、jpeg、pdf のいずれか。ファイル名に制御文字やパス区切り文字は使えません。MySQL の group_files に平文で保存し、投稿と同じ参加期間で取得を制限します。履歴にはファイル名とサイズだけを含めます。自動削除、総容量制限、内容検査、ウイルススキャンはありません。
+
+POST /api/groups/{group}/files は application/octet-stream の本文と、ファイル名をパーセントエンコードした X-Dotopia-Filename を受け取ります。GET /api/groups/{group}/files/{seq} は認証と参加期間を再確認して添付として返します。
