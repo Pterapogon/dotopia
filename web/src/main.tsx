@@ -1,3 +1,4 @@
+import { DirectMessages } from "./DirectMessages"
 import { Badges, Signals } from './Signals'
 import { Roster } from './Roster'
 import { Guest } from "./Guest"
@@ -105,6 +106,7 @@ function App() {
         setRevoked(false)
         setPlace(next)
       }} />
+      <DirectMessages key={'dm-' + user.id} self={user.id} />
       <h2 title={place?.name}>{place?.name ?? t('room')}</h2>
       {session && !revoked ? <Roster {...session} /> : <span aria-live="polite" className="presence">
         {revoked ? t('accessLost') : count === null ? t('connecting') : count ? t('present', { count }) : t('reconnecting')}
