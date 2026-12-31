@@ -24,6 +24,9 @@ async function accounts(t) {
   const { p: owner, id: ownerId } = await join()
   const { p: a, id: aid } = await join()
   const { p: b, id: bid } = await join()
+  assert.ok(await a.evaluate(async () => (await fetch('/api/profile', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ displayName: '星読み' }),
+  })).ok))
   const office = await owner.evaluate(async () => (await (await fetch('/api/offices', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: '月面基地' }),
   })).json()).id)
@@ -49,6 +52,7 @@ test('DMの配信、未読、履歴と所属の境界', { timeout: 120000 }, asy
   await b.getByRole('button', { name: /DM.*未読1件/ }).click()
   await b.getByRole('button', { name: /月面基地.*未読1件/ }).click()
   await b.getByRole('log').getByText(text).waitFor()
+  await b.getByRole('log').locator('small').filter({ hasText: '星読み #' + aid }).first().waitFor()
   assert.equal(await b.getByRole('log').locator('strong').count(), 0)
   await b.getByLabel('メッセージを入力').fill('大丈夫です')
   await button(b, '送信').click()
@@ -74,7 +78,7 @@ test('DMの配信、未読、履歴と所属の境界', { timeout: 120000 }, asy
 })
 
 test('グループの参加期間、未読、管理権限の引き継ぎ', { timeout: 120000 }, async t => {
-  const { owner, ownerId, a, b, bid, button } = await accounts(t)
+  const { owner, ownerId, a, aid, b, bid, button } = await accounts(t)
   const post = async (p, text) => {
     await p.getByLabel('メッセージを入力').fill(text)
     await button(p, '送信').click()
@@ -100,6 +104,7 @@ test('グループの参加期間、未読、管理権限の引き継ぎ', { tim
   await b.getByRole('button', { name: /グループ.*未読1件/ }).click()
   await b.getByRole('button', { name: /星空観測部.*未読1件/ }).click()
   await b.getByRole('log').getByText('今夜の観測').waitFor()
+  await b.getByRole('log').locator('small').filter({ hasText: '星読み #' + aid }).first().waitFor()
   assert.equal(await b.getByText('結成時の投稿').count(), 0)
   await b.locator('summary').click()
   assert.equal(await button(b, 'メンバーを追加').count(), 0)
@@ -122,4 +127,5 @@ test('グループの参加期間、未読、管理権限の引き継ぎ', { tim
   await b.locator('summary').click()
   await button(b, 'メンバーを追加').waitFor()
   assert.equal(await status(a), 404)
+  assert.equal(await b.getByRole('log').getByText('星読み').count(), 0)
 })

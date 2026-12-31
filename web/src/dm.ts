@@ -30,3 +30,8 @@ export function mergePage(old: Page | undefined, next: Page): Page {
   if (!old || old.joined !== next.joined || !next.messages.some(m => old.messages.at(-1)?.id === m.id)) return next
   return { ...next, more: old.more, messages: combine(old.messages, next.messages) }
 }
+
+export function senderNames(page: Page, peer?: number): Map<number, string> {
+  if (peer !== undefined) return new Map([[peer, page.name]])
+  return new Map(page.members?.map(member => [member.id, member.name]))
+}
