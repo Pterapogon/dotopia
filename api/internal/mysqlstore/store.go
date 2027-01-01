@@ -36,6 +36,10 @@ func Open(ctx context.Context, password string) (*Store, error) {
    password_hash VARBINARY(100),
    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
   ) DEFAULT CHARSET=utf8mb4`,
+		`CREATE TABLE IF NOT EXISTS avatars (
+ user_id BIGINT PRIMARY KEY, color VARCHAR(16) NOT NULL DEFAULT '', pet VARCHAR(16) NOT NULL DEFAULT '',
+ FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+ )`,
 		`CREATE TABLE IF NOT EXISTS profiles (
  user_id BIGINT PRIMARY KEY, display_name VARCHAR(60) NOT NULL,
  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
@@ -103,8 +107,9 @@ func (s *Store) Start(ctx context.Context, id int64, digest [32]byte, expires ti
 
 func (s *Store) Current(ctx context.Context, digest [32]byte, now time.Time) (account.User, error) {
 	var u account.User
-	err := s.db.QueryRowContext(ctx, `SELECT u.id,u.email,COALESCE(p.display_name,'') FROM users u JOIN sessions s ON u.id=s.user_id LEFT JOIN profiles p ON u.id=p.user_id
- WHERE s.digest=? AND s.expires_at>?`, digest[:], now).Scan(&u.ID, &u.Email, &u.DisplayName)
+	err := s.db.QueryRowContext(ctx, `SELECT u.id,u.email,COALESCE(p.display_name,''),COALESCE(a.color,''),COALESCE(a.pet,'')
+ FROM users u JOIN sessions s ON u.id=s.user_id LEFT JOIN profiles p ON u.id=p.user_id LEFT JOIN avatars a ON a.user_id=u.id
+ WHERE s.digest=? AND s.expires_at>?`, digest[:], now).Scan(&u.ID, &u.Email, &u.DisplayName, &u.AvatarColor, &u.Pet)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = account.ErrDenied
 	}
@@ -119,5 +124,21 @@ func (s *Store) Revoke(ctx context.Context, digest [32]byte) error {
 func (s *Store) SaveDisplayName(ctx context.Context, user int64, name string) error {
 	_, err := s.db.ExecContext(ctx, `INSERT INTO profiles(user_id,display_name) VALUES(?,?)
  ON DUPLICATE KEY UPDATE display_name=?`, user, name, name)
+	return err
+}
+
+func (s *Store) SaveAvatar(ctx context.Context, user int64, change account.Avatar) error {
+	if !change.ValidChange() {
+		return account.ErrInvalid
+	}
+	if change.AvatarColor != "" {
+		_, err := s.db.ExecContext(ctx, `INSERT INTO avatars(user_id,color) VALUES(?,?) ON DUPLICATE KEY UPDATE color=?`, user, change.AvatarColor, change.AvatarColor)
+		return err
+	}
+	pet := change.Pet
+	if pet == "none" {
+		pet = ""
+	}
+	_, err := s.db.ExecContext(ctx, `INSERT INTO avatars(user_id,pet) VALUES(?,?) ON DUPLICATE KEY UPDATE pet=?`, user, pet, pet)
 	return err
 }

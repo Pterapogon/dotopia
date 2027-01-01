@@ -95,3 +95,43 @@ func TestGoogleIsolation(t *testing.T) {
 		t.Fatal("password accepted")
 	}
 }
+
+func TestAvatarAcrossSessions(t *testing.T) {
+	store, _, ids := groupFixture(t)
+	ctx := t.Context()
+	svc, err := account.New(store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := func(id int64) string {
+		token, err := svc.Start(ctx, account.User{ID: id})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return token
+	}
+	first, other := start(ids[0]), start(ids[1])
+	for _, a := range []account.Avatar{{Pet: "cat"}, {AvatarColor: "sky"}, {Pet: "bunny"}} {
+		if err := store.SaveAvatar(ctx, ids[0], a); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := store.SaveDisplayName(ctx, ids[0], "月"); err != nil {
+		t.Fatal(err)
+	}
+	for _, token := range []string{first, start(ids[0])} {
+		u, err := svc.Current(ctx, token)
+		if err != nil || u.AvatarColor != "sky" || u.Pet != "bunny" || u.DisplayName != "月" {
+			t.Fatal("settings not restored")
+		}
+	}
+	if u, err := svc.Current(ctx, other); err != nil || u.Avatar != (account.Avatar{}) {
+		t.Fatal("other account changed")
+	}
+	if err := store.SaveAvatar(ctx, ids[0], account.Avatar{Pet: "none"}); err != nil {
+		t.Fatal(err)
+	}
+	if u, err := svc.Current(ctx, first); err != nil || u.Pet != "" || u.AvatarColor != "sky" {
+		t.Fatal("pet removal")
+	}
+}
