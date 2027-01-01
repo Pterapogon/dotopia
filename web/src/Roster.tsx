@@ -1,12 +1,12 @@
-import { dressed, hats, type Hat, frames, inks, kinds, type AvatarKind } from './avatars'
+import { dressed, hats, type Hat, artwork, styles, hairColors, type HairColor, type HairStyle, inks, kinds, type AvatarKind } from './avatars'
 import { useRef, useState } from 'react'
 import i18next from 'i18next'
 import { pets, colors, palette, orderedPlayers, statuses, type AvatarColor, type Pet, type Player, type SendVoice, type Snapshot } from './presence'
 
-function Preview({ kind, color, hat }: { hat: Hat, kind: AvatarKind, color: AvatarColor }) {
-  const paint = inks(palette[color])
+function Preview({ kind, color, hat, player }: { player: Player, hat: Hat, kind: AvatarKind, color: AvatarColor }) {
+  const paint = inks(palette[color], player.hairColor)
   return <svg viewBox="0 0 16 16" width="48" height="48" shapeRendering="crispEdges" aria-hidden="true">
-    {dressed(frames[kind].stand, hat).map((row, y) => [...row].map((pixel, x) =>
+    {dressed(artwork(kind, player.hairStyle).stand, hat).map((row, y) => [...row].map((pixel, x) =>
       pixel === '.' ? null : <rect key={x} x={x} y={y} width="1" height="1" fill={paint[pixel]} />))}
   </svg>
 }
@@ -29,7 +29,7 @@ export function Roster({ state, listen, userId }: { state: Snapshot, listen: Sen
   const players = orderedPlayers(state)
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState(false)
-  async function choose(change: { hat: Exclude<Hat, 'bare'> | 'none' } | { avatarKind: AvatarKind } | { avatarColor: AvatarColor } | { pet: Pet | 'none' }) {
+  async function choose(change: { hairStyle: HairStyle } | { hairColor: HairColor } | { hat: Exclude<Hat, 'bare'> | 'none' } | { avatarKind: AvatarKind } | { avatarColor: AvatarColor } | { pet: Pet | 'none' }) {
     if (me.guest) return listen({ presence: change })
     if (saving || !userId) return
     setSaving(true)
@@ -65,11 +65,23 @@ export function Roster({ state, listen, userId }: { state: Snapshot, listen: Sen
         <div className="avatar-kinds" role="group" aria-label={t('avatarKind')}>
           {kinds.map(kind => <button key={kind} disabled={saving}
             aria-pressed={(me.avatarKind ?? 'slime') === kind} onClick={() => choose({ avatarKind: kind })}>
-            <Preview kind={kind} hat={me.hat ?? 'bare'} color={me.avatarColor ?? 'mint'} />{t(kind)}
+            <Preview player={me} kind={kind} hat={me.hat ?? 'bare'} color={me.avatarColor ?? 'mint'} />{t(kind)}
           </button>)}
         </div>
-        <div className="avatar-colors" role="group" aria-label={t('avatarColor')}>
-          <span>{t('avatarColor')}</span>
+        {me.avatarKind === 'human' && <>
+          <div className="rooms" role="group" aria-label={t('hairStyle')}>
+            <span>{t('hairStyle')}</span>
+            {styles.map(style => <button key={style} disabled={saving} aria-pressed={(me.hairStyle ?? 'short') === style}
+              onClick={() => choose({ hairStyle: style })}>{t(style)}</button>)}
+          </div>
+          <div className="rooms" role="group" aria-label={t('hairColor')}>
+            <span>{t('hairColor')}</span>
+            {hairColors.map(color => <button key={color} disabled={saving} aria-pressed={(me.hairColor ?? 'dark') === color}
+              onClick={() => choose({ hairColor: color })}>{t(color)}</button>)}
+          </div>
+        </>}
+        <div className="avatar-colors" role="group" aria-label={t(me.avatarKind === 'human' ? 'shirtColor' : 'avatarColor')}>
+          <span>{t(me.avatarKind === 'human' ? 'shirtColor' : 'avatarColor')}</span>
           {colors.map(color => <button key={color} aria-pressed={(me.avatarColor ?? 'mint') === color}
             aria-label={t(color)} title={t(color)} style={{ background: palette[color][1] }}
             disabled={saving} onClick={() => choose({ avatarColor: color })}>
