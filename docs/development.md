@@ -245,13 +245,13 @@ DELETE /api/groups/{group}/files/{seq} は参加中の送信者だけが実行�
 
 アバターの種類・体色（人間は服の色）・髪型・髪色・衣装・頭飾り・ペットはアカウントごとに全オフィス共通です。初期値はスライム・ミント・頭飾りなし・ペットなしです。人間を選ぶと初期の衣装はシャツ、髪型はショート、髪色は黒です。ほかの姿に変えても衣装と髪の設定を保持します。起動時に MySQL の avatars テーブルを作成するため、既存の表示名やアカウントを移行する操作は不要です。既存の avatars には起動時に不足している kind・hat・hair_style・hair_color・outfit 列を追加するため、初回更新時は ALTER 権限が必要です。
 
-POST /api/profile/avatar には avatarKind、avatarColor、hairStyle、hairColor、hat、pet のいずれか1項目を指定します。保存時にセッションと X-Dotopia-User を照合し、別タブでログイン先が変わった場合は更新を拒否します。頭飾りやペットの解除には none を指定します。保存後は WebSocket で同室に反映し、他端末の接続も5秒ごとのセッション確認で追従します。ゲストは保存APIを使わず、入室中だけ変更できます。
+POST /api/profile/avatar には avatarKind、avatarColor、hairStyle、hairColor、outfit、hat、pet のいずれか1項目を指定します。衣装には shirt、coat、overalls を指定できます。保存時にセッションと X-Dotopia-User を照合し、別タブでログイン先が変わった場合は更新を拒否します。頭飾りやペットの解除には none を指定します。保存後は WebSocket で同室に反映し、他端末の接続も5秒ごとのセッション確認で追従します。ゲストは保存APIを使わず、入室中だけ変更できます。
 
 tests で `node --test --test-concurrency=1 --test-name-pattern='同室で表示名|所属先を作成|ゲスト招待' office.test.cjs spaces.test.cjs guest.test.cjs` を実行すると、再読み込みと2オフィス間の移動での復元、保存失敗時の表示、別会員との分離、ゲストの一時変更を確認できます。
 
 ### アバターの動作
 
-presence.pose は sit、sleep、dance、stand（解除）を受け付けます。移動が成立した場合も解除し、在席状態や通話は変更しません。モーション軽減設定ではダンスの跳ねる動きを止めます。tests で `node --test --test-name-pattern=リアクション office.test.cjs` を実行し、同室への反映と移動時の解除を確認します。
+presence.pose は sit、sleep、dance、stand（解除）を受け付けます。移動が成立した場合も解除し、在席状態や通話は変更しません。在室一覧とノック通知のアイコンには同じポーズを静止画で表示します。モーション軽減設定ではダンスの跳ねる動きを止めます。tests で `node --test --test-name-pattern=リアクション office.test.cjs` を実行し、同室への反映と移動時の解除を確認します。
 
 ### ペット（暫定）
 
