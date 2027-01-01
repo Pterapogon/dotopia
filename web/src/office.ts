@@ -1,3 +1,4 @@
+import { frames, kinds, inks } from './avatars'
 import Phaser from 'phaser'
 import { colors, palette, connectOffice, type Player, type Snapshot, type SendVoice } from './presence'
 import { step } from './movement'
@@ -23,36 +24,14 @@ class Office extends Phaser.Scene {
       width: map.width, height: map.height,
       hasTileAt: (x: number, y: number) => furniture.hasTileAt(x, y),
     }
-    const standing = [
-        '.....AAAAAA.....',
-        '....ACCCCCCA....',
-        '...ACDDCCCCCA...',
-        '..ACDDCCCCCCCA..',
-        '..ACCCCCCCCCCA..',
-        '.ACCCACCCCACCCA.',
-        '.ACCCACCCCACCCA.',
-        'ACCEECCCCCCEECCA',
-        'ACCCCCCAACCCCCCA',
-        'ABCCCCCCCCCCCCBA',
-        '.ABBBBBBBBBBBBA.',
-        '..AAAAAAAAAAAA..',
-    ]
-    const frames = {
-      stand: standing,
-      sit: ['................', '................', ...standing.slice(0, 7),
-        'AACEECCAACCEECAA', 'ABBBBBBBBBBBBBBA', '.AAAAAAAAAAAAAA.'],
-      sleep: ['................', '................', '................', '................',
-        '....AAAAAAAA....', '..AACDDCCCCCAA..', '.ACDDCCCCCCCCCA.', 'ACCCAACCCCAACCCA',
-        'ACCEECCCCCCEECCA', 'ABCCCCCAACCCCCBA', '.ABBBBBBBBBBBBA.', '..AAAAAAAAAAAA..'],
-      dance: [...standing.slice(0, 5), 'AACCACCCCCCAACAA', 'ACCAACCCCCCAACCA',
-        'AAEECCCAACCCEEAA', '.ACCCCAAAACCCCA.', ...standing.slice(9)],
-    }
-    for (const color of colors) {
-      for (const [pose, data] of Object.entries(frames)) {
-        this.textures.generate(color + '-' + pose, {
-          pixelWidth: 1, data,
-          palette: { ...Phaser.Create.Palettes.ARNE16, A: '#251939', B: palette[color][0], C: palette[color][1], D: '#fffde3', E: '#ff869d' },
-        })
+    for (const kind of kinds) {
+      for (const color of colors) {
+        for (const [pose, data] of Object.entries(frames[kind])) {
+          this.textures.generate([kind, color, pose].join('-'), {
+            pixelWidth: 1, data,
+            palette: { ...Phaser.Create.Palettes.ARNE16, ...inks(palette[color]) },
+          })
+        }
       }
     }
     const petSprites = {
@@ -75,7 +54,7 @@ class Office extends Phaser.Scene {
       for (const [id, avatar] of avatars) {
         if (!active.has(id)) {
           this.tweens.killTweensOf(avatar)
-          this.tweens.killTweensOf(avatar.getByName('slime'))
+          this.tweens.killTweensOf(avatar.getByName('body'))
           const pet = companions.get(id)
           if (pet) {
             this.tweens.killTweensOf(pet)
@@ -90,13 +69,13 @@ class Office extends Phaser.Scene {
         const { id } = player
         const x = player.x * 16 + 8
         const y = player.y * 16 + 8
-        const texture = (player.avatarColor ?? 'mint') + '-' + (player.pose ?? 'stand')
+        const texture = [player.avatarKind ?? 'slime', player.avatarColor ?? 'mint', player.pose ?? 'stand'].join('-')
         let avatar = avatars.get(id)
         if (!avatar) {
           const mine = id === state?.self
-          const slime = this.add.image(0, 0, texture).setName('slime')
+          const body = this.add.image(0, 0, texture).setName('body')
           avatar = this.add.container(x, y, [
-            this.add.ellipse(0, 5, 16, 5, 0x261737, 0.45), slime,
+            this.add.ellipse(0, 5, 16, 5, 0x261737, 0.45), body,
           ])
           if (mine) {
             avatar.setDepth(1)
@@ -111,7 +90,7 @@ class Office extends Phaser.Scene {
           this.tweens.killTweensOf(avatar)
           this.tweens.add({ targets: avatar, x, y, duration: 120 })
         }
-        const sprite = avatar.getByName('slime') as Phaser.GameObjects.Image
+        const sprite = avatar.getByName('body') as Phaser.GameObjects.Image
         if (sprite.texture.key !== texture) sprite.setTexture(texture)
         if (avatar.getData('pose') !== player.pose) {
           this.tweens.killTweensOf(sprite)
