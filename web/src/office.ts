@@ -1,6 +1,6 @@
-import { frames, kinds, inks } from './avatars'
+import { dressed, frames, inks } from './avatars'
 import Phaser from 'phaser'
-import { colors, palette, connectOffice, type Player, type Snapshot, type SendVoice } from './presence'
+import { palette, connectOffice, type Player, type Snapshot, type SendVoice } from './presence'
 import { step } from './movement'
 
 type Report = (state: Snapshot | null, listen: SendVoice) => void
@@ -23,16 +23,6 @@ class Office extends Phaser.Scene {
     const room = {
       width: map.width, height: map.height,
       hasTileAt: (x: number, y: number) => furniture.hasTileAt(x, y),
-    }
-    for (const kind of kinds) {
-      for (const color of colors) {
-        for (const [pose, data] of Object.entries(frames[kind])) {
-          this.textures.generate([kind, color, pose].join('-'), {
-            pixelWidth: 1, data,
-            palette: { ...Phaser.Create.Palettes.ARNE16, ...inks(palette[color]) },
-          })
-        }
-      }
     }
     const petSprites = {
       cat: ['.A.....A.', '.AA...AA.', '.ABAAABA.', 'ABBBBBBBA', 'ABABBBABA', 'ABBCCCBBA', '.ABBBBBA.', '.AA...AA.'],
@@ -69,19 +59,26 @@ class Office extends Phaser.Scene {
         const { id } = player
         const x = player.x * 16 + 8
         const y = player.y * 16 + 8
-        const texture = [player.avatarKind ?? 'slime', player.avatarColor ?? 'mint', player.pose ?? 'stand'].join('-')
+        const { avatarKind = 'slime', avatarColor = 'mint', pose = 'stand', hat = 'bare' } = player
+        const texture = [avatarKind, avatarColor, pose, hat].join('-')
+        if (!this.textures.exists(texture)) {
+          this.textures.generate(texture, {
+            pixelWidth: 1, data: dressed(frames[avatarKind][pose], hat),
+            palette: { ...Phaser.Create.Palettes.ARNE16, ...inks(palette[avatarColor]) },
+          })
+        }
         let avatar = avatars.get(id)
         if (!avatar) {
           const mine = id === state?.self
-          const body = this.add.image(0, 0, texture).setName('body')
+          const body = this.add.image(0, 0, texture).setOrigin(0.5, 10 / 16).setName('body')
           avatar = this.add.container(x, y, [
             this.add.ellipse(0, 5, 16, 5, 0x261737, 0.45), body,
           ])
           if (mine) {
             avatar.setDepth(1)
-            avatar.add(this.add.triangle(0, -11, 0, 0, 8, 0, 4, 4, 0xfff7ae).setStrokeStyle(1, 0x39244a))
+            avatar.add(this.add.triangle(0, -16, 0, 0, 8, 0, 4, 4, 0xfff7ae).setStrokeStyle(1, 0x39244a))
           } else {
-            avatar.add(this.add.text(0, -14, '#' + id, {
+            avatar.add(this.add.text(0, -18, '#' + id, {
               fontFamily: 'monospace', fontSize: '8px', backgroundColor: '#30254b',
             }).setOrigin(0.5))
           }

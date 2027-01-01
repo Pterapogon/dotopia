@@ -65,5 +65,24 @@ export const kinds = ['slime', 'robot', 'ghost'] as const
 export type AvatarKind = typeof kinds[number]
 export const frames = { slime, robot, ghost }
 export function inks([shadow, light]: [string, string]): Record<string, string> {
-  return { A: '#251939', B: shadow, C: light, D: '#fffde3', E: '#ff869d' }
+  return { F: '#ffe990', G: '#ffa532', H: '#fff6df', I: '#166843', J: '#94f971', K: '#9d2351', A: '#251939', B: shadow, C: light, D: '#fffde3', E: '#ff869d' }
+}
+
+export const hats = ['bare', 'crown', 'sprout', 'bow'] as const
+export type Hat = typeof hats[number]
+const ornaments = {
+  crown: ['...F...FF...F...', '...GF.FGGF.FG...', '...GFGFGGFGFG...', '....GGHHGGGG....', '....AAAAAAAA....'],
+  sprout: ['...III....III...', '...IJJI..IJJI...', '.....IJIIJI.....', '.......II.......', '.......II.......'],
+  bow: ['....KK....KK....', '...KEEKKKKEEK...', '...KKEEHHEEKK...', '...KEEKKKKEEK...', '....KK....KK....'],
+}
+
+// Keep the feet at the same baseline when changing headwear or pose.
+export function dressed(rows: string[], hat: Hat) {
+  const result = [blank, blank, blank, blank, ...rows]
+  if (hat === 'bare') return result
+  const top = rows.findIndex(row => row !== blank)
+  ornaments[hat].forEach((layer, i) => {
+    result[top + i] = [...layer].map((p, x) => p === '.' ? result[top + i][x] : p).join('')
+  })
+  return result
 }

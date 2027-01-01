@@ -1,4 +1,4 @@
-import { kinds, type AvatarKind } from './avatars.ts'
+import { hats, type Hat, kinds, type AvatarKind } from './avatars.ts'
 import type { Cell, directions } from './movement'
 
 export const pets = ['cat', 'bunny'] as const
@@ -16,7 +16,7 @@ export type Reaction = typeof reactions[number]
 export const statuses = ['available', 'away', 'focus'] as const
 export type Availability = typeof statuses[number]
 export type Player = Cell & {
-  avatarKind?: AvatarKind, pet?: Pet, pose?: Pose, avatarColor?: AvatarColor, hand?: number, reaction?: Reaction, id: number, displayName?: string, guest?: boolean, availability?: Availability, talkingWith?: number[]
+  hat?: Hat, avatarKind?: AvatarKind, pet?: Pet, pose?: Pose, avatarColor?: AvatarColor, hand?: number, reaction?: Reaction, id: number, displayName?: string, guest?: boolean, availability?: Availability, talkingWith?: number[]
 }
 export type Grant = { room: string, token: string }
 export type PrivateCall = { id: number, host: number, joined: number[], pending: number[] }
@@ -24,7 +24,7 @@ type Knock = { action: 'send', target: number } | { action: 'confirm' | 'dismiss
 export type Drawing = { color: number, points: number[] }
 export type Board = { revision: number, strokes: (Drawing & { author: number })[] }
 type BoardEdit = { room: string } & ({ action: 'undo' } | ({ action: 'draw' } & Drawing))
-export type VoiceAction = { board: BoardEdit } | boolean | { knock: Knock } | { presence: { avatarKind: AvatarKind } | { pet: Pet | 'none' } | { pose: Pose | 'stand' } | { avatarColor: AvatarColor } | { raise: boolean } | { reaction: Reaction } | { availability: Availability } | { connectedRoom: string } } | { action: 'invite', targets: number[] } | { action: 'accept' | 'leave', id: number }
+export type VoiceAction = { board: BoardEdit } | boolean | { knock: Knock } | { presence: { hat: Exclude<Hat, 'bare'> | 'none' } | { avatarKind: AvatarKind } | { pet: Pet | 'none' } | { pose: Pose | 'stand' } | { avatarColor: AvatarColor } | { raise: boolean } | { reaction: Reaction } | { availability: Availability } | { connectedRoom: string } } | { action: 'invite', targets: number[] } | { action: 'accept' | 'leave', id: number }
 export type SendVoice = (action: VoiceAction) => void
 export type Snapshot = {
   board?: Board
@@ -47,6 +47,7 @@ export function parseSnapshot(raw: string): Snapshot | null {
           p.x < 1 || p.x > 20 || p.y < 3 || p.y > 10) return null
       if (p.pet !== undefined && !pets.includes(p.pet)) return null
       if (p.pose !== undefined && !poses.includes(p.pose)) return null
+      if (p.hat !== undefined && (p.hat === 'bare' || !hats.includes(p.hat))) return null
       if (p.avatarKind !== undefined && !kinds.includes(p.avatarKind)) return null
       if (p.avatarColor !== undefined && !colors.includes(p.avatarColor)) return null
       if (p.availability !== undefined && !statuses.includes(p.availability)) return null
