@@ -1,7 +1,11 @@
 package account
 
+import "slices"
+
 // Avatar stores account-wide choices. An empty color uses the default palette.
 type Avatar struct {
+	HairStyle   string `json:"hairStyle,omitempty"`
+	HairColor   string `json:"hairColor,omitempty"`
 	AvatarKind  string `json:"avatarKind,omitempty"`
 	Hat         string `json:"hat,omitempty"`
 	AvatarColor string `json:"avatarColor,omitempty"`
@@ -10,18 +14,25 @@ type Avatar struct {
 
 // A change affects one choice, so concurrent edits cannot reset the other.
 func (a Avatar) ValidChange() bool {
-	if a.AvatarKind != "" {
-		return a.Hat == "" && a.Pet == "" && a.AvatarColor == "" && (a.AvatarKind == "slime" || a.AvatarKind == "robot" || a.AvatarKind == "ghost")
+	count := 0
+	for _, field := range []struct {
+		value   string
+		options []string
+	}{
+		{a.AvatarKind, []string{"slime", "robot", "ghost", "human"}},
+		{a.Hat, []string{"none", "crown", "sprout", "bow"}},
+		{a.Pet, []string{"none", "cat", "bunny"}},
+		{a.AvatarColor, []string{"mint", "sky", "peach", "grape", "lemon"}},
+		{a.HairStyle, []string{"short", "bob", "ponytail"}},
+		{a.HairColor, []string{"dark", "copper", "silver"}},
+	} {
+		if field.value == "" {
+			continue
+		}
+		if !slices.Contains(field.options, field.value) {
+			return false
+		}
+		count++
 	}
-	if a.Hat != "" {
-		return a.Pet == "" && a.AvatarColor == "" && (a.Hat == "none" || a.Hat == "crown" || a.Hat == "sprout" || a.Hat == "bow")
-	}
-	if a.Pet != "" {
-		return a.AvatarColor == "" && (a.Pet == "none" || a.Pet == "cat" || a.Pet == "bunny")
-	}
-	switch a.AvatarColor {
-	case "mint", "sky", "peach", "grape", "lemon":
-		return true
-	}
-	return false
+	return count == 1
 }

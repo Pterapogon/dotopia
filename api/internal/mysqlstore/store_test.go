@@ -111,7 +111,7 @@ func TestAvatarAcrossSessions(t *testing.T) {
 		return token
 	}
 	first, other := start(ids[0]), start(ids[1])
-	for _, a := range []account.Avatar{{AvatarKind: "robot"}, {Hat: "bow"}, {Pet: "cat"}, {AvatarColor: "sky"}, {Pet: "bunny"}} {
+	for _, a := range []account.Avatar{{HairColor: "silver"}, {AvatarKind: "robot"}, {HairStyle: "bob"}, {AvatarKind: "human"}, {Hat: "bow"}, {Pet: "cat"}, {AvatarColor: "sky"}, {Pet: "bunny"}} {
 		if err := store.SaveAvatar(ctx, ids[0], a); err != nil {
 			t.Fatal(err)
 		}
@@ -121,7 +121,7 @@ func TestAvatarAcrossSessions(t *testing.T) {
 	}
 	for _, token := range []string{first, start(ids[0])} {
 		u, err := svc.Current(ctx, token)
-		if err != nil || u.AvatarColor != "sky" || u.Pet != "bunny" || u.AvatarKind != "robot" || u.Hat != "bow" || u.DisplayName != "月" {
+		if err != nil || u.AvatarColor != "sky" || u.Pet != "bunny" || u.AvatarKind != "human" || u.HairStyle != "bob" || u.HairColor != "silver" || u.Hat != "bow" || u.DisplayName != "月" {
 			t.Fatal("settings not restored")
 		}
 	}
