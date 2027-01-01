@@ -4,6 +4,7 @@ import "slices"
 
 // Avatar stores account-wide choices. An empty color uses the default palette.
 type Avatar struct {
+	Outfit      string `json:"outfit,omitempty"`
 	HairStyle   string `json:"hairStyle,omitempty"`
 	HairColor   string `json:"hairColor,omitempty"`
 	AvatarKind  string `json:"avatarKind,omitempty"`
@@ -23,6 +24,7 @@ func (a Avatar) ValidChange() bool {
 		{a.Hat, []string{"none", "crown", "sprout", "bow"}},
 		{a.Pet, []string{"none", "cat", "bunny"}},
 		{a.AvatarColor, []string{"mint", "sky", "peach", "grape", "lemon"}},
+		{a.Outfit, []string{"shirt", "coat", "overalls"}},
 		{a.HairStyle, []string{"short", "bob", "ponytail"}},
 		{a.HairColor, []string{"dark", "copper", "silver"}},
 	} {

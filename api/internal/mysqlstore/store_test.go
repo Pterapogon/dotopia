@@ -111,7 +111,7 @@ func TestAvatarAcrossSessions(t *testing.T) {
 		return token
 	}
 	first, other := start(ids[0]), start(ids[1])
-	for _, a := range []account.Avatar{{HairColor: "silver"}, {AvatarKind: "robot"}, {HairStyle: "bob"}, {AvatarKind: "human"}, {Hat: "bow"}, {Pet: "cat"}, {AvatarColor: "sky"}, {Pet: "bunny"}} {
+	for _, a := range []account.Avatar{{Outfit: "overalls"}, {HairColor: "silver"}, {AvatarKind: "robot"}, {HairStyle: "bob"}, {AvatarKind: "human"}, {Hat: "bow"}, {Pet: "cat"}, {AvatarColor: "sky"}, {Pet: "bunny"}} {
 		if err := store.SaveAvatar(ctx, ids[0], a); err != nil {
 			t.Fatal(err)
 		}
@@ -121,7 +121,7 @@ func TestAvatarAcrossSessions(t *testing.T) {
 	}
 	for _, token := range []string{first, start(ids[0])} {
 		u, err := svc.Current(ctx, token)
-		if err != nil || u.AvatarColor != "sky" || u.Pet != "bunny" || u.AvatarKind != "human" || u.HairStyle != "bob" || u.HairColor != "silver" || u.Hat != "bow" || u.DisplayName != "月" {
+		if err != nil || u.Outfit != "overalls" || u.AvatarColor != "sky" || u.Pet != "bunny" || u.AvatarKind != "human" || u.HairStyle != "bob" || u.HairColor != "silver" || u.Hat != "bow" || u.DisplayName != "月" {
 			t.Fatal("settings not restored")
 		}
 	}
@@ -131,7 +131,7 @@ func TestAvatarAcrossSessions(t *testing.T) {
 	if err := store.SaveAvatar(ctx, ids[0], account.Avatar{Pet: "none"}); err != nil {
 		t.Fatal(err)
 	}
-	if u, err := svc.Current(ctx, first); err != nil || u.Pet != "" || u.AvatarColor != "sky" {
+	if u, err := svc.Current(ctx, first); err != nil || u.Pet != "" || u.Outfit != "overalls" || u.AvatarColor != "sky" {
 		t.Fatal("pet removal")
 	}
 }
@@ -167,8 +167,8 @@ func TestUpgradeAvatars(t *testing.T) {
 			t.Fatal(err)
 		}
 		var got account.Avatar
-		err := conn.QueryRowContext(ctx, "SELECT color,pet,kind,hat,hair_style,hair_color FROM avatars WHERE user_id=1").Scan(
-			&got.AvatarColor, &got.Pet, &got.AvatarKind, &got.Hat, &got.HairStyle, &got.HairColor)
+		err := conn.QueryRowContext(ctx, "SELECT color,pet,kind,hat,hair_style,hair_color,outfit FROM avatars WHERE user_id=1").Scan(
+			&got.AvatarColor, &got.Pet, &got.AvatarKind, &got.Hat, &got.HairStyle, &got.HairColor, &got.Outfit)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -178,7 +178,8 @@ func TestUpgradeAvatars(t *testing.T) {
 	}
 	want := account.Avatar{AvatarColor: "mint", Pet: "bunny"}
 	check(want)
-	exec("UPDATE avatars SET kind='human', hat='bow', hair_style='bob', hair_color='silver' WHERE user_id=1")
+	exec("UPDATE avatars SET outfit='coat', kind='human', hat='bow', hair_style='bob', hair_color='silver' WHERE user_id=1")
+	want.Outfit = "coat"
 	want.AvatarKind, want.Hat, want.HairStyle, want.HairColor = "human", "bow", "bob", "silver"
 	check(want)
 }

@@ -171,3 +171,18 @@ func TestAvatarKindAndHat(t *testing.T) {
 		}
 	}
 }
+
+func TestOutfitVisibleToPeer(t *testing.T) {
+	o := newOffice(testPlan())
+	o.join()
+	o.join()
+	o.updatePresence(1, presenceUpdate{AvatarKind: "human"})
+	for _, outfit := range []string{"coat", "overalls", "shirt"} {
+		o.updatePresence(1, presenceUpdate{Outfit: outfit})
+		o.updatePresence(1, presenceUpdate{Outfit: "other"})
+		o.updatePresence(1, presenceUpdate{Outfit: "coat", AvatarKind: "ghost"})
+		if p := playerFor(t, o, 2, 1); p.Outfit != outfit || p.AvatarKind != "human" {
+			t.Fatal("outfit not synchronized")
+		}
+	}
+}
