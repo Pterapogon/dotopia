@@ -9,6 +9,7 @@ import (
 )
 
 type User struct {
+	Avatar
 	DisplayName string `json:"displayName,omitempty"`
 	ID          int64  `json:"id"`
 	Email       string `json:"email"`
