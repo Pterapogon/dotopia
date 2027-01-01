@@ -108,3 +108,9 @@ test('既存の種類未指定と3種類のアバターだけを受け取る', (
   for (const kind of [undefined, 'slime', 'robot', 'ghost']) assert.ok(parse(kind))
   assert.equal(parse('unknown'), null)
 })
+
+test('頭飾りの指定は既知の3種類に制限する', () => {
+  const parse = (hat: string) => parseSnapshot(JSON.stringify({ self: 1, players: [{ ...me, hat }] }))
+  for (const hat of ['crown', 'sprout', 'bow']) assert.ok(parse(hat))
+  for (const hat of ['bare', 'none', 'unknown']) assert.equal(parse(hat), null)
+})

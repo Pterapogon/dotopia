@@ -253,6 +253,12 @@ test('同室で表示名と状態を共有し、再入室で表示名・体色�
   await rabbit.waitFor()
   await button(a, '連れない').click()
   await rabbit.waitFor({ state: 'detached' })
+  await button(a, '王冠').click()
+  await a.getByRole('button', { name: '王冠', pressed: true }).waitFor()
+  await b.waitForFunction(() => {
+    const data = document.querySelector('canvas').getContext('2d').getImageData(0, 0, 352, 192).data
+    return data.some((v, i) => i % 4 === 0 && v === 255 && data[i + 1] === 165 && data[i + 2] === 50)
+  })
   await button(a, '幽霊').click()
   await a.getByRole('button', { name: '幽霊', pressed: true }).waitFor()
   await button(a, 'ぶどう').click()
@@ -279,7 +285,7 @@ test('同室で表示名と状態を共有し、再入室で表示名・体色�
   await a.reload()
   await button(a, '2人が在室中').click()
   await row.getByText('在席', { exact: true }).waitFor()
-  for (const choice of ['幽霊', 'ぶどう', '茶トラ']) {
+  for (const choice of ['幽霊', 'ぶどう', '茶トラ', '王冠']) {
     assert.equal(await button(a, choice).getAttribute('aria-pressed'), 'true')
     assert.equal(await button(b, choice).getAttribute('aria-pressed'), 'false')
   }
