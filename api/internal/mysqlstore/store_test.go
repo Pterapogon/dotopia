@@ -135,3 +135,50 @@ func TestAvatarAcrossSessions(t *testing.T) {
 		t.Fatal("pet removal")
 	}
 }
+
+func TestUpgradeAvatars(t *testing.T) {
+	if os.Getenv("DOTOPIA_TEST_MYSQL") != "1" {
+		t.Skip("requires MySQL")
+	}
+	ctx := t.Context()
+	s, err := Open(ctx, os.Getenv("MYSQL_PASSWORD"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	conn, err := s.db.Conn(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+
+	// A session-local table shadows the real one for the lifetime of this connection.
+	exec := func(query string) {
+		t.Helper()
+		if _, err := conn.ExecContext(ctx, query); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec("CREATE TEMPORARY TABLE avatars (user_id BIGINT PRIMARY KEY, color VARCHAR(16), pet VARCHAR(16))")
+	exec("INSERT INTO avatars VALUES (1, 'mint', 'bunny')")
+	check := func(want account.Avatar) {
+		t.Helper()
+		if err := upgradeAvatars(ctx, conn); err != nil {
+			t.Fatal(err)
+		}
+		var got account.Avatar
+		err := conn.QueryRowContext(ctx, "SELECT color,pet,kind,hat,hair_style,hair_color FROM avatars WHERE user_id=1").Scan(
+			&got.AvatarColor, &got.Pet, &got.AvatarKind, &got.Hat, &got.HairStyle, &got.HairColor)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != want {
+			t.Fatalf("avatar after upgrade = %+v, want %+v", got, want)
+		}
+	}
+	want := account.Avatar{AvatarColor: "mint", Pet: "bunny"}
+	check(want)
+	exec("UPDATE avatars SET kind='human', hat='bow', hair_style='bob', hair_color='silver' WHERE user_id=1")
+	want.AvatarKind, want.Hat, want.HairStyle, want.HairColor = "human", "bow", "bob", "silver"
+	check(want)
+}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"time"
 
 	"dotopia/api/internal/account"
@@ -38,6 +39,8 @@ func Open(ctx context.Context, password string) (*Store, error) {
   ) DEFAULT CHARSET=utf8mb4`,
 		`CREATE TABLE IF NOT EXISTS avatars (
  user_id BIGINT PRIMARY KEY, color VARCHAR(16) NOT NULL DEFAULT '', pet VARCHAR(16) NOT NULL DEFAULT '',
+ kind VARCHAR(16) NOT NULL DEFAULT '', hat VARCHAR(16) NOT NULL DEFAULT '',
+ hair_style VARCHAR(16) NOT NULL DEFAULT '', hair_color VARCHAR(16) NOT NULL DEFAULT '',
  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
  )`,
 		`CREATE TABLE IF NOT EXISTS profiles (
@@ -65,23 +68,44 @@ func Open(ctx context.Context, password string) (*Store, error) {
 			return nil, err
 		}
 	}
-	// Earlier installations have only color and pet. Keep existing choices.
-	for _, column := range []string{"kind", "hat", "hair_style", "hair_color"} {
-		var present int
-		err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='avatars' AND column_name=?`, column).Scan(&present)
-		if err == nil && present == 0 {
-			_, err = db.ExecContext(ctx, "ALTER TABLE avatars ADD COLUMN "+column+" VARCHAR(16) NOT NULL DEFAULT ''")
-			var sqlErr *mysql.MySQLError
-			if errors.As(err, &sqlErr) && sqlErr.Number == 1060 {
-				err = nil
-			}
-		}
-		if err != nil {
-			db.Close()
-			return nil, err
-		}
+	conn, err := db.Conn(ctx)
+	if err == nil {
+		err = upgradeAvatars(ctx, conn)
+		conn.Close()
+	}
+	if err != nil {
+		db.Close()
+		return nil, err
 	}
 	return &Store{db}, nil
+}
+
+// Read only metadata. Older installations may have just color and pet.
+func upgradeAvatars(ctx context.Context, conn *sql.Conn) error {
+	rows, err := conn.QueryContext(ctx, "SELECT * FROM avatars LIMIT 0")
+	if err != nil {
+		return err
+	}
+	columns, err := rows.Columns()
+	closeErr := rows.Close()
+	if err != nil {
+		return err
+	}
+	if closeErr != nil {
+		return closeErr
+	}
+	for _, column := range []string{"kind", "hat", "hair_style", "hair_color"} {
+		if slices.Contains(columns, column) {
+			continue
+		}
+		_, err := conn.ExecContext(ctx, "ALTER TABLE avatars ADD COLUMN "+column+" VARCHAR(16) NOT NULL DEFAULT ''")
+		// Another instance may have added the column since the metadata read.
+		var sqlErr *mysql.MySQLError
+		if err != nil && !(errors.As(err, &sqlErr) && sqlErr.Number == 1060) {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *Store) Close() error { return s.db.Close() }

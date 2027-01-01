@@ -103,6 +103,8 @@ MySQL 8.4 LTS をローカル検証に採用。外部ポートは公開しない
 
 Go の通常テストではメモリ上で登録・重複・ログイン・失効を確認する。MySQL に接続できる Compose ネットワーク上で、アプリ用環境変数と DOTOPIA_TEST_MYSQL=1 を渡すと `go test ./internal/mysqlstore` が実 DB に対して同じ操作を行う。テストは作成した専用ユーザーを最後に削除する。
 
+旧版からの更新は同じ環境で `go test -count=1 -run TestUpgradeAvatars ./internal/mysqlstore` を実行して確認できます。テストは専用の接続で一時テーブルを作成し、体色・ペットが更新後も残ることと、再実行しても新しい設定が消えないことを検証します。テスト用の接続には `CREATE TEMPORARY TABLES` 権限が必要です。
+
 ### メール認証 API
 
 同一オリジンの POST /api/auth/register と /api/auth/login に JSON で email と password を送る。登録時もログインし、Secure・HttpOnly・SameSite=Lax の Cookie を発行する。GET /api/auth/me は本人の ID とメールアドレスを返す。POST /api/auth/logout でセッションを破棄する。
