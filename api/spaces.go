@@ -24,6 +24,7 @@ func pathID(r *http.Request, name string) (int64, error) {
 }
 
 type catalog interface {
+	SaveAvatar(context.Context, int64, account.Avatar) error
 	SaveDisplayName(context.Context, int64, string) error
 	Visit(context.Context, string, int64) (space.Visit, error)
 	Apply(context.Context, string, string, string) error
@@ -71,7 +72,7 @@ func (s spaces) verify(r *http.Request) (Identity, error) {
 			return Identity{}, err
 		}
 	}
-	return Identity{DisplayName: u.DisplayName}, nil
+	return Identity{DisplayName: u.DisplayName, Avatar: u.Avatar}, nil
 }
 
 func spaceFailure(w http.ResponseWriter, err error) {
@@ -89,6 +90,7 @@ func spaceFailure(w http.ResponseWriter, err error) {
 
 func (s spaces) endpoints(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/profile", s.profile)
+	mux.HandleFunc("POST /api/profile/avatar", s.avatar)
 	mux.HandleFunc("POST /api/invitations", s.invite)
 	mux.HandleFunc("POST /api/guest/apply", s.apply)
 	mux.HandleFunc("GET /api/guest/visit", s.visit)
