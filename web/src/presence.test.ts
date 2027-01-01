@@ -114,3 +114,9 @@ test('頭飾りの指定は既知の3種類に制限する', () => {
   for (const hat of ['crown', 'sprout', 'bow']) assert.ok(parse(hat))
   for (const hat of ['bare', 'none', 'unknown']) assert.equal(parse(hat), null)
 })
+
+test('衣装は未指定または選択肢の3種類に限る', () => {
+  const parse = (outfit?: string) => parseSnapshot(JSON.stringify({ self: 1, players: [{ ...me, outfit }] }))
+  for (const outfit of [undefined, 'shirt', 'coat', 'overalls']) assert.ok(parse(outfit))
+  assert.equal(parse('unknown'), null)
+})
