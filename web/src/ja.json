@@ -1,4 +1,7 @@
 {
+  "human": "人間", "shirtColor": "服の色", "hairStyle": "髪型", "hairColor": "髪色",
+  "short": "ショート", "bob": "ボブ", "ponytail": "ポニーテール",
+  "dark": "黒髪", "copper": "赤茶", "silver": "銀髪",
   "headwear": "頭飾り", "bare": "飾りなし", "crown": "王冠", "sprout": "ふたば", "bow": "リボン",
   "avatarKind": "アバターの種類", "slime": "スライム", "robot": "ロボット", "ghost": "幽霊",
   "pet": "ペット", "none": "連れない", "cat": "茶トラ", "bunny": "白うさぎ",

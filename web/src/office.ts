@@ -1,4 +1,4 @@
-import { dressed, frames, inks } from './avatars'
+import { dressed, artwork, inks } from './avatars'
 import Phaser from 'phaser'
 import { palette, connectOffice, type Player, type Snapshot, type SendVoice } from './presence'
 import { step } from './movement'
@@ -60,11 +60,13 @@ class Office extends Phaser.Scene {
         const x = player.x * 16 + 8
         const y = player.y * 16 + 8
         const { avatarKind = 'slime', avatarColor = 'mint', pose = 'stand', hat = 'bare' } = player
-        const texture = [avatarKind, avatarColor, pose, hat].join('-')
+        const texture = [avatarKind, avatarColor, pose, hat,
+          avatarKind === 'human' ? player.hairStyle ?? 'short' : '',
+          avatarKind === 'human' ? player.hairColor ?? 'dark' : ''].join('-')
         if (!this.textures.exists(texture)) {
           this.textures.generate(texture, {
-            pixelWidth: 1, data: dressed(frames[avatarKind][pose], hat),
-            palette: { ...Phaser.Create.Palettes.ARNE16, ...inks(palette[avatarColor]) },
+            pixelWidth: 1, data: dressed(artwork(avatarKind, player.hairStyle)[pose], hat),
+            palette: { ...Phaser.Create.Palettes.ARNE16, ...inks(palette[avatarColor], player.hairColor) },
           })
         }
         let avatar = avatars.get(id)
