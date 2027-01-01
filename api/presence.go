@@ -15,6 +15,8 @@ type Identity struct {
 type verifyPlayer func(*http.Request) (Identity, error)
 
 type presenceUpdate struct {
+	AvatarKind    string  `json:"avatarKind"`
+	Hat           string  `json:"hat"`
 	Pet           string  `json:"pet"`
 	Pose          string  `json:"pose"`
 	AvatarColor   string  `json:"avatarColor"`
@@ -47,10 +49,27 @@ func (o *office) updatePresence(id int, p presenceUpdate) {
 	if s == nil {
 		return
 	}
-	if p.Pet != "" || p.AvatarColor != "" {
-		if !(account.Avatar{Pet: p.Pet, AvatarColor: p.AvatarColor}).ValidChange() {
+	if p.Pet != "" || p.AvatarColor != "" || p.Hat != "" || p.AvatarKind != "" {
+		if !(account.Avatar{AvatarKind: p.AvatarKind, Hat: p.Hat, Pet: p.Pet, AvatarColor: p.AvatarColor}).ValidChange() {
 			return
 		}
+	}
+	if p.AvatarKind != "" {
+		if s.player.AvatarKind != p.AvatarKind {
+			s.player.AvatarKind = p.AvatarKind
+			o.notify()
+		}
+		return
+	}
+	if p.Hat != "" {
+		if p.Hat == "none" {
+			p.Hat = ""
+		}
+		if s.player.Hat != p.Hat {
+			s.player.Hat = p.Hat
+			o.notify()
+		}
+		return
 	}
 	if p.Pet != "" {
 		if p.Pet == "none" {

@@ -149,3 +149,25 @@ func TestPetFollowsOnlyItsOwner(t *testing.T) {
 		t.Fatal("pet still visible")
 	}
 }
+
+func TestAvatarKindAndHat(t *testing.T) {
+	o := newOffice(testPlan())
+	o.join()
+	o.join()
+	for _, kind := range []string{"slime", "robot", "ghost"} {
+		o.updatePresence(1, presenceUpdate{AvatarKind: kind})
+		for _, hat := range []string{"crown", "sprout", "bow", "none"} {
+			o.updatePresence(1, presenceUpdate{Hat: hat})
+			o.updatePresence(1, presenceUpdate{AvatarKind: "unknown"})
+			o.updatePresence(1, presenceUpdate{Hat: "invalid"})
+			o.updatePresence(1, presenceUpdate{AvatarKind: "robot", Hat: "bow"})
+			if hat == "none" {
+				hat = ""
+			}
+			p := playerFor(t, o, 2, 1)
+			if p.Hat != hat || p.AvatarKind != kind {
+				t.Fatal("unexpected appearance")
+			}
+		}
+	}
+}

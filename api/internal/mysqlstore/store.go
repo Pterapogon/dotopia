@@ -65,6 +65,22 @@ func Open(ctx context.Context, password string) (*Store, error) {
 			return nil, err
 		}
 	}
+	// Earlier installations have only color and pet. Keep existing choices.
+	for _, column := range []string{"kind", "hat"} {
+		var present int
+		err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='avatars' AND column_name=?`, column).Scan(&present)
+		if err == nil && present == 0 {
+			_, err = db.ExecContext(ctx, "ALTER TABLE avatars ADD COLUMN "+column+" VARCHAR(16) NOT NULL DEFAULT ''")
+			var sqlErr *mysql.MySQLError
+			if errors.As(err, &sqlErr) && sqlErr.Number == 1060 {
+				err = nil
+			}
+		}
+		if err != nil {
+			db.Close()
+			return nil, err
+		}
+	}
 	return &Store{db}, nil
 }
 
@@ -107,9 +123,9 @@ func (s *Store) Start(ctx context.Context, id int64, digest [32]byte, expires ti
 
 func (s *Store) Current(ctx context.Context, digest [32]byte, now time.Time) (account.User, error) {
 	var u account.User
-	err := s.db.QueryRowContext(ctx, `SELECT u.id,u.email,COALESCE(p.display_name,''),COALESCE(a.color,''),COALESCE(a.pet,'')
+	err := s.db.QueryRowContext(ctx, `SELECT u.id,u.email,COALESCE(p.display_name,''),COALESCE(a.color,''),COALESCE(a.pet,''),COALESCE(a.kind,''),COALESCE(a.hat,'')
  FROM users u JOIN sessions s ON u.id=s.user_id LEFT JOIN profiles p ON u.id=p.user_id LEFT JOIN avatars a ON a.user_id=u.id
- WHERE s.digest=? AND s.expires_at>?`, digest[:], now).Scan(&u.ID, &u.Email, &u.DisplayName, &u.AvatarColor, &u.Pet)
+ WHERE s.digest=? AND s.expires_at>?`, digest[:], now).Scan(&u.ID, &u.Email, &u.DisplayName, &u.AvatarColor, &u.Pet, &u.AvatarKind, &u.Hat)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = account.ErrDenied
 	}
@@ -130,6 +146,18 @@ func (s *Store) SaveDisplayName(ctx context.Context, user int64, name string) er
 func (s *Store) SaveAvatar(ctx context.Context, user int64, change account.Avatar) error {
 	if !change.ValidChange() {
 		return account.ErrInvalid
+	}
+	if change.AvatarKind != "" {
+		_, err := s.db.ExecContext(ctx, `INSERT INTO avatars(user_id,kind) VALUES(?,?) ON DUPLICATE KEY UPDATE kind=?`, user, change.AvatarKind, change.AvatarKind)
+		return err
+	}
+	if change.Hat != "" {
+		hat := change.Hat
+		if hat == "none" {
+			hat = ""
+		}
+		_, err := s.db.ExecContext(ctx, `INSERT INTO avatars(user_id,hat) VALUES(?,?) ON DUPLICATE KEY UPDATE hat=?`, user, hat, hat)
+		return err
 	}
 	if change.AvatarColor != "" {
 		_, err := s.db.ExecContext(ctx, `INSERT INTO avatars(user_id,color) VALUES(?,?) ON DUPLICATE KEY UPDATE color=?`, user, change.AvatarColor, change.AvatarColor)
