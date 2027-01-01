@@ -61,11 +61,12 @@ class Office extends Phaser.Scene {
         const y = player.y * 16 + 8
         const { avatarKind = 'slime', avatarColor = 'mint', pose = 'stand', hat = 'bare' } = player
         const texture = [avatarKind, avatarColor, pose, hat,
+          avatarKind === 'human' ? player.outfit ?? 'shirt' : '',
           avatarKind === 'human' ? player.hairStyle ?? 'short' : '',
           avatarKind === 'human' ? player.hairColor ?? 'dark' : ''].join('-')
         if (!this.textures.exists(texture)) {
           this.textures.generate(texture, {
-            pixelWidth: 1, data: dressed(artwork(avatarKind, player.hairStyle)[pose], hat),
+            pixelWidth: 1, data: dressed(artwork(avatarKind, player.hairStyle, player.outfit)[pose], hat),
             palette: { ...Phaser.Create.Palettes.ARNE16, ...inks(palette[avatarColor], player.hairColor) },
           })
         }

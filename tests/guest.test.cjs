@@ -94,6 +94,9 @@ test('ゲスト招待の範囲・申請・承認・拒否', { timeout: 100000 },
     await row.getByText('ゲスト', { exact: true }).waitFor()
     assert.equal(await p.getByLabel('表示名').count(), p === host ? 1 : 0)
     if (p === second) {
+      await click(p, '人間')
+      await click(p, 'オーバーオール')
+      await row.getByRole('img', { name: /オーバーオール/ }).waitFor()
       await click(p, 'リボン')
       await p.getByRole('button', { name: 'リボン', pressed: true }).waitFor()
       await click(p, '飾りなし')

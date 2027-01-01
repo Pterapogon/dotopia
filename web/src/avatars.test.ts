@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { artwork, styles, hairColors, dressed, hats, inks, frames, kinds } from './avatars.ts'
+import { outfits, artwork, styles, hairColors, dressed, hats, inks, frames, kinds } from './avatars.ts'
 
 test('全種類の動作を同じサイズとパレットで描ける', () => {
   for (const kind of kinds) {
@@ -27,10 +27,10 @@ test('どの姿勢でも頭飾りが収まり、足元の位置が変わらな�
   }
 })
 
-test('人間の全髪型・髪色とポーズで頭飾りを描画できる', () => {
-  for (const style of styles) for (const color of hairColors) {
+test('人間の全衣装・髪型・髪色とポーズで頭飾りを描画できる', () => {
+  for (const outfit of outfits) for (const style of styles) for (const color of hairColors) {
     const paint = inks(['#000', '#fff'], color)
-    for (const frame of Object.values(artwork('human', style))) for (const hat of hats) {
+    for (const frame of Object.values(artwork('human', style, outfit))) for (const hat of hats) {
       const rows = dressed(frame, hat)
       assert.ok(rows.some(row => row.includes('L')))
       for (const row of rows) {
@@ -38,5 +38,16 @@ test('人間の全髪型・髪色とポーズで頭飾りを描画できる', ()
         assert.ok([...row].every(x => x === '.' || paint[x]))
       }
     }
+  }
+})
+
+test('衣装は全ポーズで見分けられ、人間以外の姿には影響しない', () => {
+  assert.deepEqual(artwork('human'), artwork('human', 'short', 'shirt'))
+  for (const pose of ['stand', 'sit', 'sleep', 'dance'] as const) {
+    const rows = outfits.map(outfit => artwork('human', 'short', outfit)[pose].join(''))
+    assert.equal(new Set(rows).size, outfits.length)
+  }
+  for (const kind of ['robot', 'slime', 'ghost'] as const) {
+    assert.deepEqual(artwork(kind, 'bob', 'coat'), artwork(kind))
   }
 })

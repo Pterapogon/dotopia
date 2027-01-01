@@ -69,7 +69,28 @@ const hairPaint = {
   dark: ['#493350', '#81678c'], copper: ['#ad4732', '#ff9557'], silver: ['#9696bb', '#f3f5ff'],
 }
 
-function humanFrames(style: HairStyle) {
+export const outfits = ['shirt', 'coat', 'overalls'] as const
+export type Outfit = typeof outfits[number]
+
+const clothing = {
+  shirt: {
+    front: ['....ACCDDCCA....', '...ANBCCCCBNA...', '....ABBBBBBA....'],
+    asleep: ['....ACCDDCCA....', '...ANNCCCCNNA...'],
+    dancing: ['..ANACCDDCCANA..', '...AABCCCCBAA...', '....ABBBBBBA....'],
+  },
+  coat: {
+    front: ['...ACBDFFDBCA...', '..ANBCBFFBCBNA..', '...ABCCGGCCBA...'],
+    asleep: ['...ACBDFFDBCA...', '..ABNNBGGBNNBA..'],
+    dancing: ['..ANABDFFDBANA..', '...ACCBFFBCCA...', '...ABCCGGCCBA...'],
+  },
+  overalls: {
+    front: ['....ADCDDCDA....', '...ANDFCCFDNA...', '....ABCHHCBA....'],
+    asleep: ['....ADCDDCDA....', '...ANNFCCFNNA...'],
+    dancing: ['..ANADCDDCDANA..', '...AADFCCFDAA...', '....ABCHHCBA....'],
+  },
+}
+
+function humanFrames(style: HairStyle, outfit: Outfit = 'shirt') {
   const top = [
     '.....AAAAAA.....', '....AMMLLLLA....', '...AMMLLLLLLA...', '...ALLNNLLNLA...',
   ]
@@ -84,19 +105,20 @@ function humanFrames(style: HairStyle) {
     sides[0] = '.AAAANANNANAA...'
   }
   const head = [...top, ...sides]
+  const { front, asleep, dancing } = clothing[outfit]
   return {
-    stand: [...head, '....ACCDDCCA....', '...ANBCCCCBNA...', '....ABBBBBBA....', '.....AA..AA.....', '....AAA..AAA....'],
-    sit: [blank, ...head, '....ACCDDCCA....', '...ANBCCCCBNA...', '....ABBBBBBA....', '...AAAA..AAAA...'],
-    sleep: [blank, blank, ...top, '...ALAANNAALA...', sides[1], sides[2], '....ACCDDCCA....', '...ANNCCCCNNA...', '....AAAAAAAA....'],
-    dance: [...head, '..ANACCDDCCANA..', '...AABCCCCBAA...', '....ABBBBBBA....', '....AA...AAA....', '...AAA....AA....'],
+    stand: [...head, ...front, '.....AA..AA.....', '....AAA..AAA....'],
+    sit: [blank, ...head, ...front, '...AAAA..AAAA...'],
+    sleep: [blank, blank, ...top, '...ALAANNAALA...', sides[1], sides[2], ...asleep, '....AAAAAAAA....'],
+    dance: [...head, ...dancing, '....AA...AAA....', '...AAA....AA....'],
   }
 }
 
 export const kinds = ['slime', 'robot', 'ghost', 'human'] as const
 export type AvatarKind = typeof kinds[number]
 export const frames = { slime, robot, ghost, human: humanFrames('short') }
-export function artwork(kind: AvatarKind, style: HairStyle = 'short') {
-  return kind === 'human' ? humanFrames(style) : frames[kind]
+export function artwork(kind: AvatarKind, style: HairStyle = 'short', outfit?: Outfit) {
+  return kind === 'human' ? humanFrames(style, outfit) : frames[kind]
 }
 export function inks([shadow, light]: [string, string], hair: HairColor = 'dark'): Record<string, string> {
   return { L: hairPaint[hair][0], M: hairPaint[hair][1], N: '#ffd0a5', F: '#ffe990', G: '#ffa532', H: '#fff6df', I: '#166843', J: '#94f971', K: '#9d2351', A: '#251939', B: shadow, C: light, D: '#fffde3', E: '#ff869d' }
