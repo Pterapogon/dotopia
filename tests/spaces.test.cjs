@@ -136,6 +136,7 @@ test('所属先を作成して共有ロビーとの間を移動する', { timeou
   await click(a, '人間')
   await chosen('ポニーテール')
   await chosen('銀髪')
+  await a.getByRole('listitem').getByRole('img', { name: '人間、空色、ポニーテール、銀髪、ふたば' }).waitFor()
   await a.route('**/api/profile/avatar', route => route.fulfill({ status: 503 }))
   await click(a, '白うさぎ')
   await a.getByText(/設定を保存できませんでした/).waitFor()
