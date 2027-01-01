@@ -66,7 +66,7 @@ func Open(ctx context.Context, password string) (*Store, error) {
 		}
 	}
 	// Earlier installations have only color and pet. Keep existing choices.
-	for _, column := range []string{"kind", "hat"} {
+	for _, column := range []string{"kind", "hat", "hair_style", "hair_color"} {
 		var present int
 		err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='avatars' AND column_name=?`, column).Scan(&present)
 		if err == nil && present == 0 {
@@ -123,9 +123,9 @@ func (s *Store) Start(ctx context.Context, id int64, digest [32]byte, expires ti
 
 func (s *Store) Current(ctx context.Context, digest [32]byte, now time.Time) (account.User, error) {
 	var u account.User
-	err := s.db.QueryRowContext(ctx, `SELECT u.id,u.email,COALESCE(p.display_name,''),COALESCE(a.color,''),COALESCE(a.pet,''),COALESCE(a.kind,''),COALESCE(a.hat,'')
+	err := s.db.QueryRowContext(ctx, `SELECT u.id,u.email,COALESCE(p.display_name,''),COALESCE(a.color,''),COALESCE(a.pet,''),COALESCE(a.kind,''),COALESCE(a.hat,''),COALESCE(a.hair_style,''),COALESCE(a.hair_color,'')
  FROM users u JOIN sessions s ON u.id=s.user_id LEFT JOIN profiles p ON u.id=p.user_id LEFT JOIN avatars a ON a.user_id=u.id
- WHERE s.digest=? AND s.expires_at>?`, digest[:], now).Scan(&u.ID, &u.Email, &u.DisplayName, &u.AvatarColor, &u.Pet, &u.AvatarKind, &u.Hat)
+ WHERE s.digest=? AND s.expires_at>?`, digest[:], now).Scan(&u.ID, &u.Email, &u.DisplayName, &u.AvatarColor, &u.Pet, &u.AvatarKind, &u.Hat, &u.HairStyle, &u.HairColor)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = account.ErrDenied
 	}
@@ -147,26 +147,27 @@ func (s *Store) SaveAvatar(ctx context.Context, user int64, change account.Avata
 	if !change.ValidChange() {
 		return account.ErrInvalid
 	}
-	if change.AvatarKind != "" {
-		_, err := s.db.ExecContext(ctx, `INSERT INTO avatars(user_id,kind) VALUES(?,?) ON DUPLICATE KEY UPDATE kind=?`, user, change.AvatarKind, change.AvatarKind)
-		return err
+	// Column names are fixed here. Values always use query parameters.
+	var column, value string
+	switch {
+	case change.AvatarKind != "":
+		column, value = "kind", change.AvatarKind
+	case change.Hat != "":
+		column, value = "hat", change.Hat
+	case change.AvatarColor != "":
+		column, value = "color", change.AvatarColor
+	case change.HairStyle != "":
+		column, value = "hair_style", change.HairStyle
+	case change.HairColor != "":
+		column, value = "hair_color", change.HairColor
+	case change.Pet != "":
+		column, value = "pet", change.Pet
+	default:
+		return account.ErrInvalid
 	}
-	if change.Hat != "" {
-		hat := change.Hat
-		if hat == "none" {
-			hat = ""
-		}
-		_, err := s.db.ExecContext(ctx, `INSERT INTO avatars(user_id,hat) VALUES(?,?) ON DUPLICATE KEY UPDATE hat=?`, user, hat, hat)
-		return err
+	if value == "none" {
+		value = ""
 	}
-	if change.AvatarColor != "" {
-		_, err := s.db.ExecContext(ctx, `INSERT INTO avatars(user_id,color) VALUES(?,?) ON DUPLICATE KEY UPDATE color=?`, user, change.AvatarColor, change.AvatarColor)
-		return err
-	}
-	pet := change.Pet
-	if pet == "none" {
-		pet = ""
-	}
-	_, err := s.db.ExecContext(ctx, `INSERT INTO avatars(user_id,pet) VALUES(?,?) ON DUPLICATE KEY UPDATE pet=?`, user, pet, pet)
+	_, err := s.db.ExecContext(ctx, "INSERT INTO avatars(user_id,"+column+") VALUES(?,?) ON DUPLICATE KEY UPDATE "+column+"=?", user, value, value)
 	return err
 }
