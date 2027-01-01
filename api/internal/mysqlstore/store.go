@@ -40,7 +40,7 @@ func Open(ctx context.Context, password string) (*Store, error) {
 		`CREATE TABLE IF NOT EXISTS avatars (
  user_id BIGINT PRIMARY KEY, color VARCHAR(16) NOT NULL DEFAULT '', pet VARCHAR(16) NOT NULL DEFAULT '',
  kind VARCHAR(16) NOT NULL DEFAULT '', hat VARCHAR(16) NOT NULL DEFAULT '',
- hair_style VARCHAR(16) NOT NULL DEFAULT '', hair_color VARCHAR(16) NOT NULL DEFAULT '',
+ outfit VARCHAR(16) NOT NULL DEFAULT '', hair_style VARCHAR(16) NOT NULL DEFAULT '', hair_color VARCHAR(16) NOT NULL DEFAULT '',
  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
  )`,
 		`CREATE TABLE IF NOT EXISTS profiles (
@@ -94,7 +94,7 @@ func upgradeAvatars(ctx context.Context, conn *sql.Conn) error {
 	if closeErr != nil {
 		return closeErr
 	}
-	for _, column := range []string{"kind", "hat", "hair_style", "hair_color"} {
+	for _, column := range []string{"kind", "hat", "hair_style", "hair_color", "outfit"} {
 		if slices.Contains(columns, column) {
 			continue
 		}
@@ -147,9 +147,9 @@ func (s *Store) Start(ctx context.Context, id int64, digest [32]byte, expires ti
 
 func (s *Store) Current(ctx context.Context, digest [32]byte, now time.Time) (account.User, error) {
 	var u account.User
-	err := s.db.QueryRowContext(ctx, `SELECT u.id,u.email,COALESCE(p.display_name,''),COALESCE(a.color,''),COALESCE(a.pet,''),COALESCE(a.kind,''),COALESCE(a.hat,''),COALESCE(a.hair_style,''),COALESCE(a.hair_color,'')
+	err := s.db.QueryRowContext(ctx, `SELECT u.id,u.email,COALESCE(p.display_name,''),COALESCE(a.color,''),COALESCE(a.pet,''),COALESCE(a.kind,''),COALESCE(a.hat,''),COALESCE(a.hair_style,''),COALESCE(a.hair_color,''),COALESCE(a.outfit,'')
  FROM users u JOIN sessions s ON u.id=s.user_id LEFT JOIN profiles p ON u.id=p.user_id LEFT JOIN avatars a ON a.user_id=u.id
- WHERE s.digest=? AND s.expires_at>?`, digest[:], now).Scan(&u.ID, &u.Email, &u.DisplayName, &u.AvatarColor, &u.Pet, &u.AvatarKind, &u.Hat, &u.HairStyle, &u.HairColor)
+ WHERE s.digest=? AND s.expires_at>?`, digest[:], now).Scan(&u.ID, &u.Email, &u.DisplayName, &u.AvatarColor, &u.Pet, &u.AvatarKind, &u.Hat, &u.HairStyle, &u.HairColor, &u.Outfit)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = account.ErrDenied
 	}
@@ -180,6 +180,8 @@ func (s *Store) SaveAvatar(ctx context.Context, user int64, change account.Avata
 		column, value = "hat", change.Hat
 	case change.AvatarColor != "":
 		column, value = "color", change.AvatarColor
+	case change.Outfit != "":
+		column, value = "outfit", change.Outfit
 	case change.HairStyle != "":
 		column, value = "hair_style", change.HairStyle
 	case change.HairColor != "":
