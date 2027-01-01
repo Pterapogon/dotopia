@@ -96,7 +96,7 @@ test('ゲスト招待の範囲・申請・承認・拒否', { timeout: 100000 },
     if (p === second) {
       await click(p, '白うさぎ')
       await p.getByRole('button', { name: '白うさぎ', pressed: true }).waitFor()
-      await p.getByText('体色とペットは今回の入室中だけ変更できます。').waitFor()
+      await p.getByText('アバター設定は今回の入室中だけ変更できます。').waitFor()
     }
     await click(p, '閉じる')
   }

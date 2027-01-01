@@ -28,8 +28,11 @@ test('所属先を作成して共有ロビーとの間を移動する', { timeou
   await click(a, '2人が在室中')
   await click(a, '白うさぎ')
   await chosen('白うさぎ')
+  await click(a, 'ロボット')
+  await chosen('ロボット')
   await click(a, '空色')
   await a.getByRole('button', { name: '空色', pressed: true }).waitFor()
+  await chosen('ロボット')
   await click(a, '閉じる')
   await click(a, 'オフィス一覧')
   async function add(action, name) {
@@ -48,6 +51,7 @@ test('所属先を作成して共有ロビーとの間を移動する', { timeou
   await click(a, '1人が在室中')
   await chosen('白うさぎ')
   await a.getByRole('button', { name: '空色', pressed: true }).waitFor()
+  await chosen('ロボット')
   await click(a, '連れない')
   await chosen('連れない')
   await click(a, '閉じる')
@@ -60,6 +64,7 @@ test('所属先を作成して共有ロビーとの間を移動する', { timeou
   await click(a, '2人が在室中')
   await chosen('連れない')
   await a.getByRole('button', { name: '空色', pressed: true }).waitFor()
+  await chosen('ロボット')
   await click(a, '閉じる')
   await click(b, 'オフィス一覧')
   const id = (await b.getByText(/あなたの利用者ID/).innerText()).match(/\d+$/)[0]
@@ -102,6 +107,7 @@ test('所属先を作成して共有ロビーとの間を移動する', { timeou
   await click(a, '1人が在室中')
   await chosen('連れない')
   await a.getByRole('button', { name: '空色', pressed: true }).waitFor()
+  await chosen('ロボット')
   // A separate session view in the lobby must also pick up the change.
   const lobby = await a.context().newPage()
   await lobby.goto('https://dotopia.jp')
