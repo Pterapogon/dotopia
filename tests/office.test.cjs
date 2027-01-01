@@ -228,6 +228,10 @@ test('同室で表示名と状態を共有し、再入室で表示名・体色�
   const a = await join(false, false)
   const b = await join(false, false)
   for (const page of [a, b]) await button(page, '2人が在室中').click()
+  const wardrobe = page => page.getByText('アバターを着替える', { exact: true })
+  assert.equal(await button(a, '茶トラ').isVisible(), false)
+  await wardrobe(a).focus()
+  await a.keyboard.press('Enter')
   await button(a, '茶トラ').click()
   await b.getByRole('listitem').filter({ hasText: '茶トラ' }).waitFor()
   const catY = () => {
@@ -248,6 +252,7 @@ test('同室で表示名と状態を共有し、再入室で表示名・体色�
     return data.some((v, i) => i % 4 === 0 && v === 255 && data[i+1] === 171 && data[i+2] === 66)
   }, before)
   await button(a, '2人が在室中').click()
+  await wardrobe(a).click()
   await button(a, '白うさぎ').click()
   const rabbit = b.getByRole('listitem').filter({ hasText: '白うさぎ' })
   await rabbit.waitFor()
@@ -287,6 +292,7 @@ test('同室で表示名と状態を共有し、再入室で表示名・体色�
   await a.reload()
   await button(a, '2人が在室中').click()
   await row.getByText('在席', { exact: true }).waitFor()
+  for (const page of [a, b]) await wardrobe(page).click()
   for (const choice of ['幽霊', 'ぶどう', '茶トラ', '王冠']) {
     assert.equal(await button(a, choice).getAttribute('aria-pressed'), 'true')
     assert.equal(await button(b, choice).getAttribute('aria-pressed'), 'false')

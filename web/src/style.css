@@ -170,6 +170,10 @@ header > .notices {
 .avatar-colors { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 16px 0 }
 .roster .avatar-colors button { width: 30px; height: 28px; border-radius: 16px 16px 8px 8px; display: grid; place-items: center; padding: 0; color: #171331; border: 0 }
 .avatar-colors button[aria-pressed=true] { outline: 2px solid white; outline-offset: 2px }
+.wardrobe summary { cursor: pointer; padding: 6px 12px; background: #393154; border-radius: 10px; color: #eee7ff }
+.wardrobe summary:hover { background: #453a67 }
+.wardrobe summary svg { vertical-align: middle; margin: 0 10px 0 4px }
+.wardrobe[open] summary { margin-bottom: 10px }
 .avatar-kinds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 12px }
 .roster .avatar-kinds button { margin: 0; padding: 9px 4px; flex-direction: column; gap: 5px; font-size: 13px }
 .roster .avatar-kinds button[aria-pressed=true] { background: #423862; color: #83f3cb; border-color: currentColor }
