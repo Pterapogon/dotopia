@@ -10,7 +10,8 @@ test('所属先を作成して共有ロビーとの間を移動する', { timeou
   })
   t.after(() => browser.close())
   async function join() {
-    const page = await browser.newPage()
+    const context = await browser.newContext()
+    const page = await context.newPage()
     await page.goto('https://dotopia.jp')
     await page.getByText('アカウントを作成').click()
     await page.getByLabel('メールアドレス').fill(randomUUID() + '@example.invalid')
