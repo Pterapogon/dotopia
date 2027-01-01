@@ -108,7 +108,7 @@ function App() {
       }} />
       <DirectMessages key={'dm-' + user.id} self={user.id} />
       <h2 title={place?.name}>{place?.name ?? t('room')}</h2>
-      {session && !revoked ? <Roster {...session} /> : <span aria-live="polite" className="presence">
+      {session && !revoked ? <Roster {...session} userId={user.id} /> : <span aria-live="polite" className="presence">
         {revoked ? t('accessLost') : count === null ? t('connecting') : count ? t('present', { count }) : t('reconnecting')}
       </span>}
       </>}

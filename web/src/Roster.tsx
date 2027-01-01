@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import i18next from 'i18next'
-import { pets, colors, palette, orderedPlayers, statuses, type Player, type SendVoice, type Snapshot } from './presence'
+import { pets, colors, palette, orderedPlayers, statuses, type AvatarColor, type Pet, type Player, type SendVoice, type Snapshot } from './presence'
 
 export function PlayerName({ player }: { player: Player }) {
   return <span className="player-name">
@@ -12,12 +12,29 @@ export function PlayerName({ player }: { player: Player }) {
   </span>
 }
 
-export function Roster({ state, listen }: { state: Snapshot, listen: SendVoice }) {
+export function Roster({ state, listen, userId }: { state: Snapshot, listen: SendVoice, userId?: number }) {
   const t = i18next.t.bind(i18next)
   const dialog = useRef<HTMLDialogElement>(null)
   const [open, setOpen] = useState(false)
   const me = state.players.find(p => p.id === state.self)!
   const players = orderedPlayers(state)
+  const [saving, setSaving] = useState(false)
+  const [failed, setFailed] = useState(false)
+  async function choose(change: { avatarColor: AvatarColor } | { pet: Pet | 'none' }) {
+    if (me.guest) return listen({ presence: change })
+    if (saving || !userId) return
+    setSaving(true)
+    setFailed(false)
+    try {
+      const response = await fetch('/api/profile/avatar', {
+        method: 'POST', body: JSON.stringify(change),
+        headers: { 'Content-Type': 'application/json', 'X-Dotopia-User': String(userId) },
+      })
+      if (!response.ok) throw new Error()
+      listen({ presence: change })
+    } catch { setFailed(true) }
+    finally { setSaving(false) }
+  }
   return <>
     <button className="roster-toggle" aria-haspopup="dialog" onClick={() => {
       setOpen(true)
@@ -34,18 +51,20 @@ export function Roster({ state, listen }: { state: Snapshot, listen: SendVoice }
         </div>
         <Notices state={state} listen={listen} />
         {!me.guest && <Profile initial={me.displayName ?? ''} />}
+        <small role="status">{t(me.guest ? 'avatarGuest' : saving ? 'avatarSaving' : 'avatarScope')}</small>
+        {failed && <p role="alert">{t('avatarFailed')}</p>}
         <div className="avatar-colors" role="group" aria-label={t('avatarColor')}>
           <span>{t('avatarColor')}</span>
           {colors.map(color => <button key={color} aria-pressed={(me.avatarColor ?? 'mint') === color}
             aria-label={t(color)} title={t(color)} style={{ background: palette[color][1] }}
-            onClick={() => listen({ presence: { avatarColor: color } })}>
+            disabled={saving} onClick={() => choose({ avatarColor: color })}>
             {(me.avatarColor ?? 'mint') === color && '✓'}
           </button>)}
         </div>
         <div className="rooms" role="group" aria-label={t('pet')}>
           <span>{t('pet')}</span>
           {(['none', ...pets] as const).map(pet => <button key={pet} aria-pressed={(me.pet ?? 'none') === pet}
-            onClick={() => listen({ presence: { pet } })}>{t(pet)}</button>)}
+            disabled={saving} onClick={() => choose({ pet })}>{t(pet)}</button>)}
         </div>
         <div className="rooms" role="group" aria-label={t('myStatus')}>
           {statuses.map(status => <button key={status}

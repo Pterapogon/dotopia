@@ -223,7 +223,7 @@ test('同じルームの近接通話に限定通話の音声と映像が届か�
   await d.waitForFunction(() => window.receivingAudio())
 })
 
-test('同室で表示名と状態を共有し、再入室で表示名だけを復元する', { timeout: 90000 }, async t => {
+test('同室で表示名と状態を共有し、再入室で表示名・体色・ペットを復元する', { timeout: 90000 }, async t => {
   const { join, button } = await voiceBrowser(t)
   const a = await join(false, false)
   const b = await join(false, false)
@@ -264,6 +264,8 @@ test('同室で表示名と状態を共有し、再入室で表示名だけを�
     }
     return pixels > 20
   })
+  await button(a, '茶トラ').click()
+  await b.getByRole('listitem').filter({ hasText: '茶トラ' }).waitFor()
   await a.getByLabel('表示名').fill('月見うさぎ')
   await button(a, '名前を保存').click()
   const row = b.getByRole('listitem').filter({ hasText: '月見うさぎ' })
@@ -275,6 +277,10 @@ test('同室で表示名と状態を共有し、再入室で表示名だけを�
   await a.reload()
   await button(a, '2人が在室中').click()
   await row.getByText('在席', { exact: true }).waitFor()
+  for (const choice of ['ぶどう', '茶トラ']) {
+    assert.equal(await button(a, choice).getAttribute('aria-pressed'), 'true')
+    assert.equal(await button(b, choice).getAttribute('aria-pressed'), 'false')
+  }
   assert.equal(await a.getByLabel('表示名').inputValue(), '月見うさぎ')
   await a.getByLabel('表示名').fill('')
   await button(a, '名前を保存').click()

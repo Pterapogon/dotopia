@@ -77,6 +77,10 @@ test('ゲスト招待の範囲・申請・承認・拒否', { timeout: 100000 },
     assert.equal(await second.locator('option').count(), 1)
     assert.equal(await second.evaluate(async () => (await fetch('/api/dm')).status), 401)
     assert.equal(await second.evaluate(async () => (await fetch('/api/groups')).status), 401)
+    assert.equal(await second.evaluate(async () => (await fetch('/api/profile/avatar', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Dotopia-User': '1' },
+      body: JSON.stringify({ pet: 'cat' }),
+    })).status), 401)
     assert.equal(await connects(second, socket(other)), false)
     assert.equal(await connects(second, '/api/office'), false)
     assert.equal(await second.evaluate(async () => (await fetch('/api/offices')).status), 401)
@@ -89,6 +93,11 @@ test('ゲスト招待の範囲・申請・承認・拒否', { timeout: 100000 },
     const row = p.getByRole('listitem').filter({ hasText: '訪問者B' })
     await row.getByText('ゲスト', { exact: true }).waitFor()
     assert.equal(await p.getByLabel('表示名').count(), p === host ? 1 : 0)
+    if (p === second) {
+      await click(p, '白うさぎ')
+      await p.getByRole('button', { name: '白うさぎ', pressed: true }).waitFor()
+      await p.getByText('体色とペットは今回の入室中だけ変更できます。').waitFor()
+    }
     await click(p, '閉じる')
   }
   for (const p of [host, second]) await click(p, '近くの人と通話する')

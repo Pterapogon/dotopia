@@ -1,7 +1,11 @@
 {
   "pet": "ペット", "none": "連れない", "cat": "茶トラ", "bunny": "白うさぎ",
   "sit": "座る", "sleep": "寝る", "dance": "踊る",
-  "avatarColor": "体色（入室中のみ）", "mint": "ミント", "sky": "空色", "peach": "ピーチ", "grape": "ぶどう", "lemon": "レモン",
+  "avatarScope": "体色とペットは全オフィス共通で自動保存されます。",
+  "avatarGuest": "体色とペットは今回の入室中だけ変更できます。",
+  "avatarSaving": "アバター設定を保存中…",
+  "avatarFailed": "設定を保存できませんでした。ログイン状態を確認して、もう一度選んでください。",
+  "avatarColor": "体色", "mint": "ミント", "sky": "空色", "peach": "ピーチ", "grape": "ぶどう", "lemon": "レモン",
   "removeFile": "共有を取り消す", "removedFile": "ファイルの共有が取り消されました",
   "removeConfirm": "「{{name}}」を削除しますか？ 保存済みのコピーは削除されません。",
   "fileTitle": "ファイルを共有", "fileSelect": "ファイルを選択", "fileSend": "ファイルを送信", "fileSave": "保存",
