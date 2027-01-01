@@ -1,12 +1,14 @@
 package main
 
 import (
+	"dotopia/api/internal/account"
 	"net/http"
 	"time"
 )
 
 // Identity contains only fields safe to share with peers in the same room.
 type Identity struct {
+	account.Avatar
 	DisplayName string `json:"displayName,omitempty"`
 	Guest       bool   `json:"guest,omitempty"`
 }
@@ -25,7 +27,14 @@ type presenceUpdate struct {
 func (o *office) refreshIdentity(id int, identity Identity) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	if s := o.members[id]; s != nil && s.player.Identity != identity {
+	s := o.members[id]
+	if s == nil {
+		return
+	}
+	if identity.Guest && s.player.Guest {
+		identity.Avatar = s.player.Avatar
+	}
+	if s.player.Identity != identity {
 		s.player.Identity = identity
 		o.notify()
 	}
@@ -38,13 +47,14 @@ func (o *office) updatePresence(id int, p presenceUpdate) {
 	if s == nil {
 		return
 	}
-	if p.Pet != "" {
-		switch p.Pet {
-		case "none":
-			p.Pet = ""
-		case "cat", "bunny":
-		default:
+	if p.Pet != "" || p.AvatarColor != "" {
+		if !(account.Avatar{Pet: p.Pet, AvatarColor: p.AvatarColor}).ValidChange() {
 			return
+		}
+	}
+	if p.Pet != "" {
+		if p.Pet == "none" {
+			p.Pet = ""
 		}
 		if p.Pet != s.player.Pet {
 			s.player.Pet = p.Pet
@@ -67,12 +77,9 @@ func (o *office) updatePresence(id int, p presenceUpdate) {
 		return
 	}
 	if p.AvatarColor != "" {
-		switch p.AvatarColor {
-		case "mint", "sky", "peach", "grape", "lemon":
-			if s.player.AvatarColor != p.AvatarColor {
-				s.player.AvatarColor = p.AvatarColor
-				o.notify()
-			}
+		if s.player.AvatarColor != p.AvatarColor {
+			s.player.AvatarColor = p.AvatarColor
+			o.notify()
 		}
 		return
 	}

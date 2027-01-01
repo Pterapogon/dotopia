@@ -14,11 +14,9 @@ import (
 )
 
 type participant struct {
-	Pet         string `json:"pet,omitempty"`
-	Pose        string `json:"pose,omitempty"`
-	AvatarColor string `json:"avatarColor,omitempty"`
-	Hand        int    `json:"hand,omitempty"`
-	Reaction    string `json:"reaction,omitempty"`
+	Pose     string `json:"pose,omitempty"`
+	Hand     int    `json:"hand,omitempty"`
+	Reaction string `json:"reaction,omitempty"`
 	Identity
 	Availability string `json:"availability"`
 	TalkingWith  []int  `json:"talkingWith,omitempty"`
