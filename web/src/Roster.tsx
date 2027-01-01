@@ -1,20 +1,27 @@
 import { dressed, hats, type Hat, artwork, styles, hairColors, type HairColor, type HairStyle, inks, kinds, type AvatarKind } from './avatars'
-import { useRef, useState } from 'react'
+import { memo, useRef, useState } from 'react'
 import i18next from 'i18next'
 import { pets, colors, palette, orderedPlayers, statuses, type AvatarColor, type Pet, type Player, type SendVoice, type Snapshot } from './presence'
 
-function Preview({ kind, color, hat, player }: { player: Player, hat: Hat, kind: AvatarKind, color: AvatarColor }) {
-  const paint = inks(palette[color], player.hairColor)
-  return <svg viewBox="0 0 16 16" width="48" height="48" shapeRendering="crispEdges" aria-hidden="true">
-    {dressed(artwork(kind, player.hairStyle).stand, hat).map((row, y) => [...row].map((pixel, x) =>
+const Portrait = memo(function Portrait({ kind = 'slime', color = 'mint', hat = 'bare', hairStyle, hairColor, size }: {
+  kind?: AvatarKind, color?: AvatarColor, hat?: Hat, hairStyle?: HairStyle, hairColor?: HairColor, size: number
+}) {
+  const paint = inks(palette[color], hairColor)
+  return <svg viewBox="0 0 16 16" width={size} height={size} shapeRendering="crispEdges" aria-hidden="true">
+    {dressed(artwork(kind, hairStyle).stand, hat).map((row, y) => [...row].map((pixel, x) =>
       pixel === '.' ? null : <rect key={x} x={x} y={y} width="1" height="1" fill={paint[pixel]} />))}
   </svg>
-}
+})
 
 export function PlayerName({ player }: { player: Player }) {
+  const { avatarKind: kind = 'slime', avatarColor: color = 'mint', hat, hairStyle, hairColor } = player
+  const details: string[] = [kind, color]
+  if (kind === 'human') details.push(hairStyle ?? 'short', hairColor ?? 'dark')
+  if (hat && hat !== 'bare') details.push(hat)
   return <span className="player-name">
-    <span className="avatar-dot" role="img" aria-label={i18next.t(player.avatarColor ?? 'mint')}
-      style={{ background: palette[player.avatarColor ?? 'mint'][1] }} />
+    <span className="portrait" role="img" aria-label={details.map(key => i18next.t(key)).join('、')}>
+      <Portrait size={32} kind={kind} color={color} hat={hat} hairStyle={hairStyle} hairColor={hairColor} />
+    </span>
     <bdi>{player.displayName || i18next.t('unnamed')}</bdi> <small>#{player.id}</small>
     {player.pet && <small>・{i18next.t(player.pet)}</small>}
     {player.guest && <em>{i18next.t('guestBadge')}</em>}
@@ -65,7 +72,7 @@ export function Roster({ state, listen, userId }: { state: Snapshot, listen: Sen
         <div className="avatar-kinds" role="group" aria-label={t('avatarKind')}>
           {kinds.map(kind => <button key={kind} disabled={saving}
             aria-pressed={(me.avatarKind ?? 'slime') === kind} onClick={() => choose({ avatarKind: kind })}>
-            <Preview player={me} kind={kind} hat={me.hat ?? 'bare'} color={me.avatarColor ?? 'mint'} />{t(kind)}
+            <Portrait size={48} kind={kind} hat={me.hat} color={me.avatarColor} hairStyle={me.hairStyle} hairColor={me.hairColor} />{t(kind)}
           </button>)}
         </div>
         {me.avatarKind === 'human' && <>

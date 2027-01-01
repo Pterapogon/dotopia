@@ -262,7 +262,9 @@ test('同室で表示名と状態を共有し、再入室で表示名・体色�
   await button(a, '幽霊').click()
   await a.getByRole('button', { name: '幽霊', pressed: true }).waitFor()
   await button(a, 'ぶどう').click()
-  await b.getByRole('listitem').getByRole('img', { name: 'ぶどう' }).waitFor()
+  const portrait = b.getByRole('listitem').getByRole('img', { name: '幽霊、ぶどう、王冠', exact: true })
+  await portrait.locator('svg rect[fill="#ffa532"]').first().waitFor()
+  await portrait.locator('svg rect[fill="#d8acff"]').first().waitFor()
   await b.waitForFunction(() => {
     const ctx = document.querySelector('canvas').getContext('2d')
     const data = ctx.getImageData(0, 0, 352, 192).data
@@ -323,6 +325,7 @@ test('3画面でリアクション・挙手・ノックの配信範囲を確認�
   await rows.first().getByRole('button', { name: /にノック/ }).click()
   await a.getByText(/ノックしました/).waitFor()
   await b.getByText('ノックが届きました').waitFor()
+  await b.locator('.notice-card').getByRole('img', { name: 'スライム、ミント' }).waitFor()
   assert.equal(await c.locator('.notice-card').count(), 0)
   await button(b, '確認しました').click()
   await a.getByText('ノックを確認してくれました').waitFor()
