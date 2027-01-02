@@ -47,7 +47,7 @@ test('衣装は全ポーズで見分けられ、人間以外の姿には影響�
     const rows = outfits.map(outfit => artwork('human', 'short', outfit)[pose].join(''))
     assert.equal(new Set(rows).size, outfits.length)
   }
-  for (const kind of ['robot', 'slime', 'ghost'] as const) {
+  for (const kind of ['robot', 'slime', 'ghost', 'fox'] as const) {
     assert.deepEqual(artwork(kind, 'bob', 'coat'), artwork(kind))
   }
 })

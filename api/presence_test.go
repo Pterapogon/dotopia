@@ -154,7 +154,7 @@ func TestAvatarKindAndHat(t *testing.T) {
 	o := newOffice(testPlan())
 	o.join()
 	o.join()
-	for _, kind := range []string{"slime", "robot", "ghost"} {
+	for _, kind := range []string{"slime", "robot", "ghost", "human", "fox"} {
 		o.updatePresence(1, presenceUpdate{AvatarKind: kind})
 		for _, hat := range []string{"crown", "sprout", "bow", "none"} {
 			o.updatePresence(1, presenceUpdate{Hat: hat})
