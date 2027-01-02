@@ -249,6 +249,12 @@ POST /api/profile/avatar には avatarKind、avatarColor、hairStyle、hairColor
 
 tests で `node --test --test-concurrency=1 --test-name-pattern='同室で表示名|所属先を作成|ゲスト招待' office.test.cjs spaces.test.cjs guest.test.cjs` を実行すると、再読み込みと2オフィス間の移動での復元、保存失敗時の表示、別会員との分離、ゲストの一時変更を確認できます。
 
+### アバター見本帳の更新
+
+Node.js 24 と Chromium を使います。`tests` で `npm ci` と `npx playwright install chromium` を済ませ、`npm run gallery` を実行してください。既存の Chromium を使う場合は `CHROMIUM_PATH` を指定できます。アプリや DB の起動は不要です。
+
+Web のドット絵・配色・日本語名から、全種類の4ポーズを並べた `docs/avatars.png` を再生成します。日本語フォントは Noto Sans CJK JP を優先します。環境によって文字の描画が異なるため、更新後は画像を開いて文字や頭飾りが欠けていないことを確認します。
+
 ### アバターの動作
 
 presence.pose は sit、sleep、dance、stand（解除）を受け付けます。移動が成立した場合も解除し、在席状態や通話は変更しません。在室一覧とノック通知のアイコンには同じポーズを静止画で表示します。モーション軽減設定ではダンスの跳ねる動きを止めます。tests で `node --test --test-name-pattern=リアクション office.test.cjs` を実行し、同室への反映と移動時の解除を確認します。
