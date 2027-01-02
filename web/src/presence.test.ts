@@ -103,9 +103,9 @@ test('ペットの種類を検証する', () => {
   assert.equal(parse('other'), null)
 })
 
-test('既存の種類未指定と6種類のアバターだけを受け取る', () => {
+test('既存の種類未指定と7種類のアバターだけを受け取る', () => {
   const parse = (avatarKind?: string) => parseSnapshot(JSON.stringify({ self: 1, players: [{ ...me, avatarKind }] }))
-  for (const kind of [undefined, 'slime', 'robot', 'ghost', 'human', 'fox', 'dragon']) assert.ok(parse(kind))
+  for (const kind of [undefined, 'slime', 'robot', 'ghost', 'human', 'fox', 'dragon', 'catfolk']) assert.ok(parse(kind))
   assert.equal(parse('unknown'), null)
 })
 

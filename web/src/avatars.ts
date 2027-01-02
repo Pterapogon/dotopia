@@ -142,10 +142,33 @@ function humanFrames(style: HairStyle, outfit: Outfit = 'shirt') {
   }
 }
 
-export const kinds = ['slime', 'robot', 'ghost', 'human', 'fox', 'dragon'] as const
+function catfolkFrames(style: HairStyle, outfit?: Outfit) {
+  const poses = humanFrames(style, outfit)
+  for (const [pose, rows] of Object.entries(poses)) {
+    const y = rows.findIndex(row => row !== blank)
+    rows[y] = '..AA.AAAAAA.AA..'
+    rows[y + 1] = '..AEAMMLLLLAEA..'
+    rows[y + 2] = '..ALMMLLLLLLLA..'
+    if (style === 'ponytail') rows[y + 2] = '.ALLMMLLLLLLLA..'
+    rows[y + 5] = '.AAD' + rows[y + 5].slice(4, 12) + 'DAA.'
+    rows[y + 6] = '..AA' + rows[y + 6].slice(4, 12) + 'AA..'
+    if (pose !== 'sleep') {
+      rows[9] = rows[9].slice(0, 13) + '.AM'
+      rows[10] = rows[10].slice(0, 12) + 'ALMA'
+      rows[11] = rows[11].slice(0, 12) + 'AAA.'
+    }
+  }
+  return poses
+}
+
+export const kinds = ['slime', 'robot', 'ghost', 'human', 'fox', 'dragon', 'catfolk'] as const
 export type AvatarKind = typeof kinds[number]
-export const frames = { slime, robot, ghost, human: humanFrames('short'), fox, dragon }
+export const frames = { slime, robot, ghost, human: humanFrames('short'), fox, dragon, catfolk: catfolkFrames('short') }
+export function wearsOutfits(kind?: AvatarKind) {
+  return kind === 'human' || kind === 'catfolk'
+}
 export function artwork(kind: AvatarKind, style: HairStyle = 'short', outfit?: Outfit) {
+  if (kind === 'catfolk') return catfolkFrames(style, outfit)
   return kind === 'human' ? humanFrames(style, outfit) : frames[kind]
 }
 export function inks([shadow, light]: [string, string], hair: HairColor = 'dark'): Record<string, string> {
