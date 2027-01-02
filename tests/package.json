@@ -2,6 +2,7 @@
   "name": "dotopia-browser-tests",
   "private": true,
   "scripts": {
+    "gallery": "node avatar-gallery.cjs",
     "test": "node --test --test-concurrency=1 *.test.cjs"
   },
   "devDependencies": {
