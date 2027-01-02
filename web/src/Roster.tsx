@@ -1,4 +1,4 @@
-import { outfits, type Outfit, dressed, hats, type Hat, artwork, styles, hairColors, type HairColor, type HairStyle, inks, kinds, type AvatarKind } from './avatars'
+import { wearsOutfits, outfits, type Outfit, dressed, hats, type Hat, artwork, styles, hairColors, type HairColor, type HairStyle, inks, kinds, type AvatarKind } from './avatars'
 import { memo, useRef, useState } from 'react'
 import i18next from 'i18next'
 import { pets, colors, palette, orderedPlayers, statuses, type AvatarColor, type Pet, type Pose, type Player, type SendVoice, type Snapshot } from './presence'
@@ -16,7 +16,7 @@ const Portrait = memo(function Portrait({ kind = 'slime', color = 'mint', hat = 
 export function PlayerName({ player }: { player: Player }) {
   const { avatarKind: kind = 'slime', avatarColor: color = 'mint', hat, outfit, hairStyle, hairColor, pose } = player
   const details: string[] = [kind, color]
-  if (kind === 'human') details.push(hairStyle ?? 'short', hairColor ?? 'dark', outfit ?? 'shirt')
+  if (wearsOutfits(kind)) details.push(hairStyle ?? 'short', hairColor ?? 'dark', outfit ?? 'shirt')
   if (hat && hat !== 'bare') details.push(hat)
   if (pose) details.push(pose)
   return <span className="player-name">
@@ -82,7 +82,7 @@ export function Roster({ state, listen, userId }: { state: Snapshot, listen: Sen
               <Portrait outfit={me.outfit} size={48} kind={kind} hat={me.hat} color={me.avatarColor} hairStyle={me.hairStyle} hairColor={me.hairColor} />{t(kind)}
             </button>)}
           </div>
-          {me.avatarKind === 'human' && <>
+          {wearsOutfits(me.avatarKind) && <>
             <div className="rooms" role="group" aria-label={t('hairStyle')}>
               <span>{t('hairStyle')}</span>
               {styles.map(style => <button key={style} disabled={saving} aria-pressed={(me.hairStyle ?? 'short') === style}
@@ -99,8 +99,8 @@ export function Roster({ state, listen, userId }: { state: Snapshot, listen: Sen
                 onClick={() => choose({ outfit })}>{t(outfit)}</button>)}
             </div>
           </>}
-          <div className="avatar-colors" role="group" aria-label={t(me.avatarKind === 'human' ? 'shirtColor' : 'avatarColor')}>
-            <span>{t(me.avatarKind === 'human' ? 'shirtColor' : 'avatarColor')}</span>
+          <div className="avatar-colors" role="group" aria-label={t(wearsOutfits(me.avatarKind) ? 'shirtColor' : 'avatarColor')}>
+            <span>{t(wearsOutfits(me.avatarKind) ? 'shirtColor' : 'avatarColor')}</span>
             {colors.map(color => <button key={color} aria-pressed={(me.avatarColor ?? 'mint') === color}
               aria-label={t(color)} title={t(color)} style={{ background: palette[color][1] }}
               disabled={saving} onClick={() => choose({ avatarColor: color })}>
