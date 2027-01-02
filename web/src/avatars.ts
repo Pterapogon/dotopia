@@ -172,7 +172,7 @@ export function artwork(kind: AvatarKind, style: HairStyle = 'short', outfit?: O
   return kind === 'human' ? humanFrames(style, outfit) : frames[kind]
 }
 export function inks([shadow, light]: [string, string], hair: HairColor = 'dark'): Record<string, string> {
-  return { L: hairPaint[hair][0], M: hairPaint[hair][1], N: '#ffd0a5', F: '#ffe990', G: '#ffa532', H: '#fff6df', I: '#166843', J: '#94f971', K: '#9d2351', A: '#251939', B: shadow, C: light, D: '#fffde3', E: '#ff869d' }
+  return { P: '#ff386e', L: hairPaint[hair][0], M: hairPaint[hair][1], N: '#ffd0a5', F: '#ffe990', G: '#ffa532', H: '#fff6df', I: '#166843', J: '#94f971', K: '#9d2351', A: '#251939', B: shadow, C: light, D: '#fffde3', E: '#ff869d' }
 }
 
 export const hats = ['bare', 'crown', 'sprout', 'bow'] as const
@@ -192,4 +192,55 @@ export function dressed(rows: string[], hat: Hat) {
     result[top + i] = [...layer].map((p, x) => p === '.' ? result[top + i][x] : p).join('')
   })
   return result
+}
+
+const eyeRows = {
+  slime: { stand: 5, sit: 7, sleep: 7, dance: 5 },
+  robot: { stand: 5, sit: 6, sleep: 7, dance: 5 },
+  ghost: { stand: 5, sit: 7, sleep: 8, dance: 5 },
+  human: { stand: 4, sit: 5, sleep: 6, dance: 4 },
+  catfolk: { stand: 4, sit: 5, sleep: 6, dance: 4 },
+  fox: { stand: 4, sit: 5, sleep: 7, dance: 4 },
+  dragon: { stand: 4, sit: 5, sleep: 7, dance: 4 },
+} satisfies Record<AvatarKind, Record<keyof typeof slime, number>>
+
+export function expression(reaction?: string) {
+  switch (reaction) {
+    case 'laugh':
+    case 'clap':
+    case 'like': return 'smile'
+    case 'heart': return 'heart'
+    case 'surprise': return 'surprise'
+    case 'wave': return 'wink'
+  }
+}
+
+// Each eye is three pixels wide. Keep the original colors between the eyes.
+export function avatarFrame(kind: AvatarKind, pose: keyof typeof slime, hat: Hat,
+  style?: HairStyle, outfit?: Outfit, mood?: ReturnType<typeof expression>) {
+  const rows = artwork(kind, style, outfit)[pose]
+  if (!mood) return dressed(rows, hat)
+  const result = rows.slice()
+  const y = eyeRows[kind][pose]
+  const bg = wearsOutfits(kind) ? 'N' : kind === 'robot' ? 'A' : 'C'
+  const pupil = kind === 'robot' ? 'D' : 'A'
+  const draw = (offset: number, left: string, right = left) => {
+    const line = result[y + offset]
+    result[y + offset] = line.slice(0, 4) + left + line.slice(7, 9) + right + line.slice(12)
+  }
+  if (mood === 'heart') {
+    draw(-1, 'P' + bg + 'P')
+    draw(0, 'PPP')
+    draw(1, bg + 'P' + bg)
+  } else if (mood === 'surprise') {
+    draw(-1, bg + 'D' + bg)
+    draw(0, 'DAD')
+    draw(1, bg + 'D' + bg)
+  } else {
+    const open = bg + pupil + bg
+    const offset = kind === 'fox' ? -1 : 0
+    draw(offset, open)
+    draw(offset + 1, pupil + bg + pupil, mood === 'wink' ? open : pupil + bg + pupil)
+  }
+  return dressed(result, hat)
 }
