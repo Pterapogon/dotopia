@@ -77,6 +77,18 @@ const fox = {
     '..AACCDDDDCCAA..', '....ABCDDCBA.ADA', '...AABBBBBBABBA.', '...AAA...AAA....'],
 }
 
+const horns = ['..A..........A..', '..ADA.AAAA.ADA..', '...ABACCCCABA...', '...ACCCCCCCCA...']
+const snout = ['...ACBDDDDBCA...', '...ABDADDADBA...', '....AADBBDAA....']
+const dragon = {
+  stand: [...horns, '...ACACCCCACA...', ...snout,
+    'AA..ABCDDCBA..AA', 'ACAAACDDDDCAAACA', 'ABBAABBDDBBAABBA', '.AA.AAA..AAA.AA.'],
+  sit: [blank, ...horns, '...ACACCCCACA...', ...snout,
+    '.AA.ABCDDCBA.AA.', '.ABAACDDDDCAABA.', '..AAAABBBBAAAA..'],
+  sleep: [blank, blank, blank, ...horns, '...AAACCCCAAA...', ...snout, '..AABBBAABBBAA..'],
+  dance: [...horns, 'A..ACACCCCACA..A', 'AA.ACBDDDDBCA.AA', 'ACAABDADDADBAACA',
+    'ABCAAADBBDAAACBA', 'AABACBCDDCBCABAA', '..AAACDDDDCAAA..', '....ABBDDBBA....', '...AAA...AAA....'],
+}
+
 export const styles = ['short', 'bob', 'ponytail'] as const
 export type HairStyle = typeof styles[number]
 export const hairColors = ['dark', 'copper', 'silver'] as const
@@ -130,9 +142,9 @@ function humanFrames(style: HairStyle, outfit: Outfit = 'shirt') {
   }
 }
 
-export const kinds = ['slime', 'robot', 'ghost', 'human', 'fox'] as const
+export const kinds = ['slime', 'robot', 'ghost', 'human', 'fox', 'dragon'] as const
 export type AvatarKind = typeof kinds[number]
-export const frames = { slime, robot, ghost, human: humanFrames('short'), fox }
+export const frames = { slime, robot, ghost, human: humanFrames('short'), fox, dragon }
 export function artwork(kind: AvatarKind, style: HairStyle = 'short', outfit?: Outfit) {
   return kind === 'human' ? humanFrames(style, outfit) : frames[kind]
 }

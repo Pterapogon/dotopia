@@ -20,7 +20,7 @@ func (a Avatar) ValidChange() bool {
 		value   string
 		options []string
 	}{
-		{a.AvatarKind, []string{"slime", "robot", "ghost", "human", "fox"}},
+		{a.AvatarKind, []string{"slime", "robot", "ghost", "human", "fox", "dragon"}},
 		{a.Hat, []string{"none", "crown", "sprout", "bow"}},
 		{a.Pet, []string{"none", "cat", "bunny"}},
 		{a.AvatarColor, []string{"mint", "sky", "peach", "grape", "lemon"}},
