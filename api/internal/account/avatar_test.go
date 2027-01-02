@@ -8,7 +8,7 @@ func TestAvatarChange(t *testing.T) {
 			t.Fatal(a)
 		}
 	}
-	for _, a := range []Avatar{{Outfit: "shirt"}, {Outfit: "coat"}, {Outfit: "overalls"}, {AvatarKind: "fox"}, {AvatarKind: "human"}, {HairStyle: "ponytail"}, {HairColor: "copper"}, {AvatarColor: "grape"}, {Pet: "cat"}, {Pet: "none"}} {
+	for _, a := range []Avatar{{Outfit: "shirt"}, {Outfit: "coat"}, {Outfit: "overalls"}, {AvatarKind: "dragon"}, {AvatarKind: "fox"}, {AvatarKind: "human"}, {HairStyle: "ponytail"}, {HairColor: "copper"}, {AvatarColor: "grape"}, {Pet: "cat"}, {Pet: "none"}} {
 		if !a.ValidChange() {
 			t.Fatal(a)
 		}
