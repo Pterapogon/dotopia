@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { wearsOutfits, outfits, artwork, styles, hairColors, dressed, hats, inks, frames, kinds } from './avatars.ts'
+import { avatarFrame, expression, wearsOutfits, outfits, artwork, styles, hairColors, dressed, hats, inks, frames, kinds } from './avatars.ts'
 
 test('全種類の動作を同じサイズとパレットで描ける', () => {
   for (const kind of kinds) {
@@ -50,5 +50,27 @@ test('衣装は全ポーズで見分けられ、着替え対象外の姿には�
   for (const kind of kinds) {
     if (wearsOutfits(kind)) continue
     assert.deepEqual(artwork(kind, 'bob', 'coat'), artwork(kind))
+  }
+})
+
+test('全種類で表情だけを一時変更し、解除後は元の絵に戻る', () => {
+  assert.equal(expression('clap'), expression('laugh'))
+  assert.equal(expression('like'), expression('laugh'))
+  assert.equal(expression('unknown'), undefined)
+  for (const kind of kinds) for (const hat of hats) {
+    for (const pose of ['stand', 'sit', 'sleep', 'dance'] as const) {
+      const draw = (reaction?: string) => avatarFrame(kind, pose, hat, 'bob', 'coat', expression(reaction))
+      const original = draw()
+      const variants = new Set([original.join('')])
+      for (const reaction of ['wave', 'laugh', 'heart', 'surprise']) {
+        const rows = draw(reaction)
+        assert.equal(rows.length, 16)
+        assert.equal(rows.at(-1), original.at(-1))
+        for (const row of rows) assert.equal(row.length, 16)
+        variants.add(rows.join(''))
+      }
+      assert.equal(variants.size, 5, kind + pose)
+      assert.deepEqual(draw(), original)
+    }
   }
 })

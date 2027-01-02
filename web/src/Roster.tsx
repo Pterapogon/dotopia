@@ -1,14 +1,14 @@
-import { wearsOutfits, outfits, type Outfit, dressed, hats, type Hat, artwork, styles, hairColors, type HairColor, type HairStyle, inks, kinds, type AvatarKind } from './avatars'
+import { wearsOutfits, outfits, type Outfit, avatarFrame, hats, type Hat, expression, styles, hairColors, type HairColor, type HairStyle, inks, kinds, type AvatarKind } from './avatars'
 import { memo, useRef, useState } from 'react'
 import i18next from 'i18next'
 import { pets, colors, palette, orderedPlayers, statuses, type AvatarColor, type Pet, type Pose, type Player, type SendVoice, type Snapshot } from './presence'
 
-const Portrait = memo(function Portrait({ kind = 'slime', color = 'mint', hat = 'bare', outfit, hairStyle, hairColor, pose, size }: {
-  pose?: Pose, outfit?: Outfit, kind?: AvatarKind, color?: AvatarColor, hat?: Hat, hairStyle?: HairStyle, hairColor?: HairColor, size: number
+const Portrait = memo(function Portrait({ kind = 'slime', color = 'mint', hat = 'bare', outfit, hairStyle, hairColor, pose, reaction, size }: {
+  reaction?: Player['reaction'], pose?: Pose, outfit?: Outfit, kind?: AvatarKind, color?: AvatarColor, hat?: Hat, hairStyle?: HairStyle, hairColor?: HairColor, size: number
 }) {
   const paint = inks(palette[color], hairColor)
   return <svg viewBox="0 0 16 16" width={size} height={size} shapeRendering="crispEdges" aria-hidden="true">
-    {dressed(artwork(kind, hairStyle, outfit)[pose ?? 'stand'], hat).map((row, y) => [...row].map((pixel, x) =>
+    {avatarFrame(kind, pose ?? 'stand', hat, hairStyle, outfit, expression(reaction)).map((row, y) => [...row].map((pixel, x) =>
       pixel === '.' ? null : <rect key={x} x={x} y={y} width="1" height="1" fill={paint[pixel]} />))}
   </svg>
 })
@@ -19,9 +19,10 @@ export function PlayerName({ player }: { player: Player }) {
   if (wearsOutfits(kind)) details.push(hairStyle ?? 'short', hairColor ?? 'dark', outfit ?? 'shirt')
   if (hat && hat !== 'bare') details.push(hat)
   if (pose) details.push(pose)
+  if (player.reaction) details.push(player.reaction)
   return <span className="player-name">
     <span className="portrait" role="img" aria-label={details.map(key => i18next.t(key)).join('、')}>
-      <Portrait pose={pose} outfit={outfit} size={32} kind={kind} color={color} hat={hat} hairStyle={hairStyle} hairColor={hairColor} />
+      <Portrait reaction={player.reaction} pose={pose} outfit={outfit} size={32} kind={kind} color={color} hat={hat} hairStyle={hairStyle} hairColor={hairColor} />
     </span>
     <bdi>{player.displayName || i18next.t('unnamed')}</bdi> <small>#{player.id}</small>
     {player.pet && <small>・{i18next.t(player.pet)}</small>}

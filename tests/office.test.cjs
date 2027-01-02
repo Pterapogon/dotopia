@@ -323,6 +323,17 @@ test('3画面でリアクション・挙手・ノックの配信範囲を確認�
   await c.getByRole('img', { name: /踊る/ }).waitFor({ state: 'detached' })
   await portrait.waitFor({ state: 'detached' })
   assert.equal(drawings.size, 3)
+  const heartPixels = visible => {
+    const ctx = document.querySelector('canvas').getContext('2d')
+    const data = ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height).data
+    return data.some((v, i) => i % 4 === 0 && v === 255 && data[i + 1] === 56 && data[i + 2] === 110) === visible
+  }
+  const heart = b.getByRole('listitem').getByRole('img', { name: 'スライム、ミント、ハート' })
+  await button(a, 'ハート').click()
+  await heart.locator('rect[fill="#ff386e"]').first().waitFor({ timeout: 5000 })
+  await c.waitForFunction(heartPixels, true, { timeout: 5000 })
+  await heart.waitFor({ state: 'detached', timeout: 7000 })
+  await c.waitForFunction(heartPixels, false, { timeout: 5000 })
   await button(b, '閉じる').click()
   await button(b, '挙手').click()
   await c.getByRole('img', { name: /挙手中/ }).waitFor()
